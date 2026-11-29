@@ -3,7 +3,7 @@ package com.eayd.arkive.ai
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.utils.formatBytes
 
-/** Özetlenebilen dosya türleri. Docx, eski .doc dosyalarını da kapsar; Xlsx Excel, Pptx PowerPoint dosyalarıdır. */
+/** Özetlenebilen dosya türleri. Docx eski .doc, Xlsx eski .xls, Pptx eski .ppt dosyalarını da kapsar. */
 enum class SummarizableKind { Text, Pdf, Docx, Xlsx, Pptx }
 
 /** Telefonda açılan belgenin kelime, sayfa ve görsel sayısı. Sayfa sayısı bilinmiyorsa null. */
@@ -161,15 +161,17 @@ object AiPolicy {
     private val wordExtensions = setOf("docx", "doc", "dot")
 
     private val excelMimeTypes = setOf(
+        "application/vnd.ms-excel",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
         "application/vnd.ms-excel.sheet.macroenabled.12",
         "application/vnd.ms-excel.template.macroenabled.12",
     )
 
-    private val excelExtensions = setOf("xlsx", "xlsm", "xltx", "xltm")
+    private val excelExtensions = setOf("xlsx", "xlsm", "xltx", "xltm", "xls", "xlt")
 
     private val powerPointMimeTypes = setOf(
+        "application/vnd.ms-powerpoint",
         "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
         "application/vnd.openxmlformats-officedocument.presentationml.template",
@@ -178,7 +180,7 @@ object AiPolicy {
         "application/vnd.ms-powerpoint.template.macroenabled.12",
     )
 
-    private val powerPointExtensions = setOf("pptx", "pptm", "ppsx", "ppsm", "potx", "potm")
+    private val powerPointExtensions = setOf("pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "ppt", "pps", "pot")
 
     /**
      * Özetlenebilen türler. Bir türü kapatmak için buradan çıkarın; backend'deki SUMMARY_FILE_KINDS ile aynı olmalı.
@@ -191,16 +193,24 @@ object AiPolicy {
         SummarizableKind.Pptx,
     )
 
-    /** Dosyanın özetlenebilir türü; desteklenmiyorsa null. */
+    /**
+     * Dosyanın özetlenebilir türü; desteklenmiyorsa null. Önce uzantıya, tanınmazsa türe bakılır; böylece ör. Excel
+     * türüyle gelen .csv düz metin sayılır. Backend'deki kind_of ile aynıdır.
+     */
     fun kindOf(mimeType: String?, fileName: String): SummarizableKind? {
         val mime = mimeType?.lowercase().orEmpty()
         val ext = fileName.substringAfterLast('.', "").lowercase()
         val kind = when {
-            mime == "application/pdf" || ext == "pdf" -> SummarizableKind.Pdf
-            mime in wordMimeTypes || ext in wordExtensions -> SummarizableKind.Docx
-            mime in excelMimeTypes || ext in excelExtensions -> SummarizableKind.Xlsx
-            mime in powerPointMimeTypes || ext in powerPointExtensions -> SummarizableKind.Pptx
-            mime.startsWith("text/") || ext in textExtensions -> SummarizableKind.Text
+            ext == "pdf" -> SummarizableKind.Pdf
+            ext in wordExtensions -> SummarizableKind.Docx
+            ext in excelExtensions -> SummarizableKind.Xlsx
+            ext in powerPointExtensions -> SummarizableKind.Pptx
+            ext in textExtensions -> SummarizableKind.Text
+            mime == "application/pdf" -> SummarizableKind.Pdf
+            mime in wordMimeTypes -> SummarizableKind.Docx
+            mime in excelMimeTypes -> SummarizableKind.Xlsx
+            mime in powerPointMimeTypes -> SummarizableKind.Pptx
+            mime.startsWith("text/") -> SummarizableKind.Text
             else -> null
         }
         return kind?.takeIf { it in SUPPORTED_KINDS }

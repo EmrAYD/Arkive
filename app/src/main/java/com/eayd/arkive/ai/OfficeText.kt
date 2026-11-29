@@ -7,6 +7,10 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
 import java.math.MathContext
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.Charset
+import java.nio.charset.CodingErrorAction
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
@@ -17,8 +21,15 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
-/** Excel ya da PowerPoint dosyası okunamadı. [tooBig] dosyanın açılınca sınırı aştığını söyler. */
-internal class OfficeTextException(val tooBig: Boolean = false, cause: Throwable? = null) : Exception(cause)
+/**
+ * Excel ya da PowerPoint dosyası okunamadı. [tooBig] dosyanın açılınca sınırı aştığını, [encrypted] eski biçimdeki
+ * (.xls, .ppt) dosyanın parolalı olduğunu söyler.
+ */
+internal class OfficeTextException(
+    val tooBig: Boolean = false,
+    val encrypted: Boolean = false,
+    cause: Throwable? = null,
+) : Exception(cause)
 
 /**
  * Excel ve PowerPoint dosyalarından özetlenecek düz metni çıkarır; sunucudaki openpyxl ve python-pptx okumasıyla aynı
@@ -42,6 +53,15 @@ internal object OfficeText {
     private val FORMAT_NOISE = Regex("\\[(?!h{1,2}\\]|m{1,2}\\]|s{1,2}\\])[^\\]]*\\]|\\\\.|\"[^\"]*\"")
     private val DATE_LETTERS = Regex("[dmyhs]", RegexOption.IGNORE_CASE)
     private val WHITESPACE = Regex("\\s+")
+
+    private val MARKUP_DROP = Regex(
+        "<(script|style|head)\\b.*?</\\1\\s*>|<!--.*?-->",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+    private val MARKUP_ROW_END = Regex("</(tr|row)\\s*>", RegexOption.IGNORE_CASE)
+    private val MARKUP_CELL_END = Regex("</(td|th|cell)\\s*>", RegexOption.IGNORE_CASE)
+    private val MARKUP_TAG = Regex("<[^>]*>")
+    private val ENTITY = Regex("&(#[xX][0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);")
 
     /** Excel sayfaları: her sayfa "# Sayfa adı" başlığıyla, her satır hücreleri " | " ile ayrılmış tek satır. */
     fun excel(bytes: ByteArray): String = readable {
@@ -92,6 +112,53 @@ internal object OfficeText {
         }
         if (lines.isEmpty()) throw OfficeTextException()
         lines.joinToString("\n")
+    }
+
+    /**
+     * .xls adıyla kaydedilmiş HTML ya da XML (Excel 2003 XML) tablo: her satır hücreleri " | " ile ayrılmış. Bankaların ve
+     * resmi sitelerin "Excel'e aktar" dosyaları çoğu zaman böyledir. İşaretleme değilse null.
+     */
+    fun markupTable(bytes: ByteArray): String? {
+        var start = if (bytes.size >= 3 && bytes[0] == 0xEF.toByte() && bytes[1] == 0xBB.toByte() && bytes[2] == 0xBF.toByte()) 3 else 0
+        while (start < minOf(bytes.size, 1024) && (bytes[start].toInt() and 0xFF).toChar().isWhitespace()) start++
+        if (start >= bytes.size || bytes[start] != '<'.code.toByte()) return null
+        var text = MARKUP_DROP.replace(decode(bytes), " ")
+        text = MARKUP_CELL_END.replace(MARKUP_ROW_END.replace(text, "\n"), " | ")
+        text = unescape(MARKUP_TAG.replace(text, " "))
+        val lines = ArrayList<String>()
+        for (line in text.split('\n')) {
+            val cells = line.split(" | ").map(::collapse).toMutableList()
+            while (cells.isNotEmpty() && cells.last().isEmpty()) cells.removeAt(cells.lastIndex)
+            if (cells.isNotEmpty()) lines += cells.joinToString(" | ")
+        }
+        return lines.joinToString("\n")
+    }
+
+    /** UTF-8 değilse Windows-1254 (Türkçe) olarak okur. */
+    private fun decode(bytes: ByteArray): String {
+        val strict = Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        return try {
+            strict.decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+        } catch (e: CharacterCodingException) {
+            String(bytes, Charset.forName("windows-1254"))
+        }
+    }
+
+    private fun unescape(text: String): String = ENTITY.replace(text) { match ->
+        when (val name = match.groupValues[1]) {
+            "amp" -> "&"
+            "lt" -> "<"
+            "gt" -> ">"
+            "quot" -> "\""
+            "apos" -> "'"
+            "nbsp" -> " "
+            else -> {
+                val code = if (name[1] == 'x' || name[1] == 'X') name.substring(2).toIntOrNull(16) else name.substring(1).toIntOrNull()
+                if (code != null && Character.isValidCodePoint(code)) String(Character.toChars(code)) else match.value
+            }
+        }
     }
 
     /** Ayrıştırma hatalarını [OfficeTextException]'a çevirir. */
@@ -186,7 +253,8 @@ internal object OfficeText {
         return sb.toString()
     }
 
-    private fun collapse(text: String): String = text.trim().split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
+    /** Boşlukları teke indirir; satır sonları da boşluk olur. */
+    fun collapse(text: String): String = text.trim().split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
 
     private fun cellText(cell: XNode, shared: List<String>, dates: Set<Int>, date1904: Boolean): String {
         val value = cell.child("v")?.text?.trim()
@@ -202,7 +270,12 @@ internal object OfficeText {
 
     private fun number(raw: String, isDate: Boolean, date1904: Boolean): String {
         val value = raw.toDoubleOrNull() ?: return raw
-        if (value.isNaN() || value.isInfinite()) return raw
+        return number(value, isDate, date1904)
+    }
+
+    /** Hücredeki sayının yazısı: tarih biçimliyse "2026-11-28", değilse 10 anlamlı basamak ("0.3", "12.5"). */
+    fun number(value: Double, isDate: Boolean, date1904: Boolean): String {
+        if (value.isNaN() || value.isInfinite()) return value.toString()
         if (isDate && value >= 0) return excelDate(value, date1904)
         if (value == floor(value) && abs(value) < 1e15) return value.toLong().toString()
         return BigDecimal(value).round(MathContext(10)).stripTrailingZeros().toPlainString()
@@ -217,7 +290,7 @@ internal object OfficeText {
             seconds -= 86_400
         }
         val time = String.format(Locale.ROOT, "%02d:%02d", seconds / 3600, seconds % 3600 / 60)
-        if (days == 0L && !date1904) return time
+        if (days == 0L) return time
         val calendar = GregorianCalendar(TimeZone.getTimeZone("UTC"))
         calendar.clear()
         when {
@@ -251,7 +324,8 @@ internal object OfficeText {
         return out
     }
 
-    private fun isDateFormat(code: String): Boolean {
+    /** Sayı biçimi tarih ya da saat mi ("dd.mm.yyyy", "h:mm"); tırnaklı yazılar ve renkler sayılmaz. */
+    fun isDateFormat(code: String): Boolean {
         if (code.equals("General", ignoreCase = true)) return false
         return DATE_LETTERS.containsMatchIn(FORMAT_NOISE.replace(code, ""))
     }

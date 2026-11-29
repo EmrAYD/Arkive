@@ -9,6 +9,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.eayd.arkive.word.WordFormatException
 import com.eayd.arkive.word.WordLoader
 import java.io.File
 import java.io.IOException
@@ -170,12 +171,15 @@ object DocumentReader {
         return ReadDocument(text, DocumentStats(words = countWords(text), pages = null, images = images))
     }
 
-    /** Excel ya da PowerPoint dosyasını okur; parolalıysa önce çözer. Eski .xls ve .ppt okunmaz. */
+    /**
+     * Excel ya da PowerPoint dosyasını okur; türü içerikten anlar (.xlsx/.pptx, eski .xls/.ppt ya da .xls adlı HTML).
+     * Parolalı .xlsx ve .pptx önce çözülür; parolalı eski dosyalar telefonda açılmaz.
+     */
     private fun readOffice(file: File, kind: SummarizableKind, password: String?): ReadDocument {
         val excel = kind == SummarizableKind.Xlsx
+        val english = AppSettings.summaryLanguage.value == AppLanguage.English
         val unreadable = if (excel) Txt.docs.excelUnreadable else Txt.docs.powerPointUnreadable
         var bytes = file.readBytes()
-        if (AiPolicy.isLegacyOffice(bytes)) throw UnreadableDocumentException(unreadable)
         if (AiPolicy.isEncryptedOffice(bytes)) {
             if (password.isNullOrEmpty()) throw PasswordException(wrong = false)
             bytes = try {
@@ -188,13 +192,20 @@ object DocumentReader {
             }
         }
         val text = try {
-            if (excel) {
-                OfficeText.excel(bytes)
-            } else {
-                OfficeText.powerPoint(bytes, english = AppSettings.summaryLanguage.value == AppLanguage.English)
+            when {
+                AiPolicy.isLegacyOffice(bytes) -> if (excel) LegacyXls.text(bytes) else LegacyPpt.text(bytes, english)
+                excel -> OfficeText.markupTable(bytes) ?: OfficeText.excel(bytes)
+                else -> OfficeText.powerPoint(bytes, english)
             }
         } catch (e: OfficeTextException) {
-            throw UnreadableDocumentException(if (e.tooBig) Txt.docs.officeTooBig else unreadable, e)
+            val message = when {
+                e.encrypted -> Txt.docs.legacyOfficeEncrypted
+                e.tooBig -> Txt.docs.officeTooBig
+                else -> unreadable
+            }
+            throw UnreadableDocumentException(message, e)
+        } catch (e: WordFormatException) {
+            throw UnreadableDocumentException(unreadable, e)
         }
         val clean = text.lines().joinToString("\n") { it.trim() }.replace(Regex("\n{3,}"), "\n\n").trim()
         return ReadDocument(clean, DocumentStats(words = countWords(clean), pages = null, images = 0))

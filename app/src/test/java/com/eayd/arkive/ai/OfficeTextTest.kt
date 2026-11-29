@@ -198,7 +198,6 @@ class OfficeTextTest {
             SummarizableKind.Pptx,
             AiPolicy.kindOf("application/vnd.openxmlformats-officedocument.presentationml.presentation", "indirilen"),
         )
-        assertEquals(null, AiPolicy.kindOf("application/vnd.ms-excel", "eski.xls"))
-        assertEquals(null, AiPolicy.kindOf("application/vnd.ms-powerpoint", "eski.ppt"))
+        assertEquals(null, AiPolicy.kindOf("image/png", "resim.png"))
     }
 }

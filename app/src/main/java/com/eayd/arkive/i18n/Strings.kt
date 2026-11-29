@@ -150,6 +150,7 @@ interface DocsStrings {
     val encryptedExcelUnreadable: String
     val encryptedPowerPointUnreadable: String
     val officeTooBig: String
+    val legacyOfficeEncrypted: String
 }
 
 /** Birçok ekranda geçen kısa metinler. */
