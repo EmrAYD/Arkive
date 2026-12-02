@@ -46,20 +46,32 @@ private fun FileMessage(file: FileDto, icon: ImageVector, reason: String, action
     }
 }
 
+/** [onOpenElsewhere] verilirse dosyayı başka bir uygulamada açma düğmesi de gösterilir. */
 @Composable
-internal fun NoPreviewMessage(file: FileDto, reason: String, onOpenExternally: () -> Unit) {
+internal fun NoPreviewMessage(file: FileDto, reason: String, onOpenExternally: () -> Unit, onOpenElsewhere: (() -> Unit)? = null) {
     FileMessage(file, Icons.Filled.Description, reason) {
-        Button(onClick = onOpenExternally) { Text(Txt.common.download) }
+        if (onOpenElsewhere != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onOpenElsewhere) { Text(Txt.preview.openInApp) }
+                OutlinedButton(onClick = onOpenExternally) { Text(Txt.common.download) }
+            }
+        } else {
+            Button(onClick = onOpenExternally) { Text(Txt.common.download) }
+        }
     }
 }
 
 /** Parolalı dosyanın kartı; parola penceresi buradan yeniden açılır. */
 @Composable
-internal fun PasswordProtectedMessage(file: FileDto, onEnterPassword: () -> Unit, onDownload: () -> Unit) {
+internal fun PasswordProtectedMessage(file: FileDto, onEnterPassword: () -> Unit, onDownload: () -> Unit, onOpenElsewhere: (() -> Unit)? = null) {
     FileMessage(file, Icons.Filled.Lock, Txt.preview.passwordProtected) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Button(onClick = onEnterPassword) { Text(Txt.preview.enterPassword) }
-            OutlinedButton(onClick = onDownload) { Text(Txt.common.download) }
+            if (onOpenElsewhere != null) {
+                OutlinedButton(onClick = onOpenElsewhere) { Text(Txt.preview.openInApp) }
+            } else {
+                OutlinedButton(onClick = onDownload) { Text(Txt.common.download) }
+            }
         }
     }
 }

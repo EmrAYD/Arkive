@@ -1,21 +1,27 @@
 package com.eayd.arkive.screens.preview
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -32,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.eayd.arkive.data.ExternalOpener
 import com.eayd.arkive.data.FileDto
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.ui.components.ConfirmDialog
@@ -42,15 +49,16 @@ import com.eayd.arkive.ui.components.MoveFolderDialog
 import com.eayd.arkive.ui.components.NameDialog
 import com.eayd.arkive.ui.components.NoticeEffect
 import com.eayd.arkive.ui.components.NoticeHost
-import com.eayd.arkive.ui.components.rememberNoticeHostState
 import com.eayd.arkive.ui.components.PasswordDialog
 import com.eayd.arkive.ui.components.SkeletonBox
 import com.eayd.arkive.ui.components.TrashedFileActionsMenu
 import com.eayd.arkive.ui.components.rememberFileDownloader
+import com.eayd.arkive.ui.components.rememberNoticeHostState
 import com.eayd.arkive.viewmodel.PreviewContent
 import com.eayd.arkive.viewmodel.PreviewDialog
 import com.eayd.arkive.viewmodel.PreviewState
 import com.eayd.arkive.viewmodel.PreviewViewModel
+import com.eayd.arkive.viewmodel.canOpenElsewhere
 
 /** Dosya ön izleme ekranı. [readOnly] true ise dosya değiştirilemez (çöpteki dosyalar). */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,11 +73,25 @@ fun PreviewScreen(fileId: String, onBack: () -> Unit, readOnly: Boolean = false)
     val title by viewModel.title.collectAsState()
     val notice by viewModel.notice.collectAsState()
     val deleted by viewModel.deleted.collectAsState()
+    val external by viewModel.external.collectAsState()
+    val preparing by viewModel.preparing.collectAsState()
     val notices = rememberNoticeHostState()
     var menuOpen by remember { mutableStateOf(false) }
 
     NoticeEffect(notice, notices, viewModel::clearNotice)
     LaunchedEffect(deleted) { if (deleted) onBack() }
+    LaunchedEffect(external) {
+        val request = external ?: return@LaunchedEffect
+        viewModel.externalHandled()
+        val opened = try {
+            ExternalOpener.open(context, request.file, request.mimeType)
+        } catch (e: IllegalArgumentException) {
+            viewModel.showNotice(Txt.preview.openFailed)
+            return@LaunchedEffect
+        }
+        if (!opened) viewModel.showNotice(Txt.preview.noAppToOpen)
+    }
+    val openElsewhere = (state as? PreviewState.Ready)?.file?.takeIf(::canOpenElsewhere)?.let { { viewModel.openElsewhere() } }
 
     val startDownload = rememberFileDownloader(viewModel::showNotice)
     val download = {
@@ -86,6 +108,15 @@ fun PreviewScreen(fileId: String, onBack: () -> Unit, readOnly: Boolean = false)
                 }
             },
             actions = {
+                if (openElsewhere != null) {
+                    if (preparing) {
+                        CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = openElsewhere) {
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = Txt.preview.openInOtherApp)
+                        }
+                    }
+                }
                 if (state is PreviewState.Ready) {
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
@@ -125,6 +156,7 @@ fun PreviewScreen(fileId: String, onBack: () -> Unit, readOnly: Boolean = false)
                 is PreviewState.Ready -> PreviewContentView(
                     s.file, s.content, download,
                     onEnterPassword = { viewModel.openDialog(PreviewDialog.Password) },
+                    onOpenElsewhere = openElsewhere,
                 )
             }
 
@@ -135,19 +167,49 @@ fun PreviewScreen(fileId: String, onBack: () -> Unit, readOnly: Boolean = false)
     (state as? PreviewState.Ready)?.file?.let { PreviewDialogs(viewModel, it) }
 }
 
-/** Dosya türüne uygun görüntüleyiciyi seçer. */
+/** Dosya türüne uygun görüntüleyiciyi seçer. [onOpenElsewhere] dosya başka uygulamada açılabiliyorsa verilir. */
 @Composable
-private fun PreviewContentView(file: FileDto, content: PreviewContent, download: () -> Unit, onEnterPassword: () -> Unit) {
+private fun PreviewContentView(
+    file: FileDto, content: PreviewContent, download: () -> Unit, onEnterPassword: () -> Unit, onOpenElsewhere: (() -> Unit)?,
+) {
     when (content) {
-        is PreviewContent.Image -> ZoomableImage(content.bitmap, file.name)
-        is PreviewContent.Pdf -> PdfViewer(content.doc)
+        is PreviewContent.Pages -> IncompleteNotice(content.incomplete, onOpenElsewhere) { PageView(content.source, content.mode, file.name) }
         is PreviewContent.Text -> TextViewer(content.text, content.truncated)
-        is PreviewContent.Word -> WordViewer(content.doc)
         is PreviewContent.Media ->
             if (content.isAudio) AudioPlayer(content.url, file, download)
             else VideoPlayer(content.url, file, download)
-        is PreviewContent.PasswordProtected -> PasswordProtectedMessage(file, onEnterPassword, download)
-        is PreviewContent.NoPreview -> NoPreviewMessage(file, content.reason, download)
+        is PreviewContent.PasswordProtected -> PasswordProtectedMessage(file, onEnterPassword, download, onOpenElsewhere)
+        is PreviewContent.NoPreview -> NoPreviewMessage(
+            file,
+            if (onOpenElsewhere != null) content.reason + "\n\n" + Txt.preview.officeNotShown else content.reason,
+            download,
+            onOpenElsewhere,
+        )
+    }
+}
+
+/** Ön izleme eksikse üstte açıklama ve "Uygulamada aç" düğmesi; altında görüntüleyici. */
+@Composable
+private fun IncompleteNotice(incomplete: Boolean, onOpenElsewhere: (() -> Unit)?, viewer: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        if (incomplete && onOpenElsewhere != null) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                    .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    Txt.preview.officeIncomplete,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onOpenElsewhere) { Text(Txt.preview.openInApp) }
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { viewer() }
     }
 }
 

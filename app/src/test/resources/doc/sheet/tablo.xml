@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:html="http://www.w3.org/TR/REC-html40">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Font ss:FontName="Calibri" ss:Size="11"/></Style>
+  <Style ss:ID="baslik"><Font ss:FontName="Calibri" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1F4E79" ss:Pattern="Solid"/></Style>
+  <Style ss:ID="tutar"><NumberFormat ss:Format="#,##0.00"/></Style>
+  <Style ss:ID="oran"><NumberFormat ss:Format="0.0%"/></Style>
+  <Style ss:ID="tarih"><NumberFormat ss:Format="dd/mm/yyyy"/></Style>
+  <Style ss:ID="orta"><Alignment ss:Horizontal="Center"/><Interior ss:Color="#FFF2CC" ss:Pattern="Solid"/></Style>
+ </Styles>
+ <Worksheet ss:Name="Bütçe">
+  <Table>
+   <Column ss:Width="90"/><Column ss:Width="80"/><Column ss:Width="60"/><Column ss:Width="70"/>
+   <Row>
+    <Cell ss:StyleID="baslik"><Data ss:Type="String">Kalem</Data></Cell>
+    <Cell ss:StyleID="baslik"><Data ss:Type="String">Tutar</Data></Cell>
+    <Cell ss:StyleID="baslik"><Data ss:Type="String">Oran</Data></Cell>
+    <Cell ss:StyleID="baslik"><Data ss:Type="String">Tarih</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Kira</Data></Cell>
+    <Cell ss:StyleID="tutar"><Data ss:Type="Number">12500.5</Data><Comment ss:Author="Arkive"><ss:Data>Ocak kirası</ss:Data></Comment></Cell>
+    <Cell ss:StyleID="oran"><Data ss:Type="Number">0.42</Data></Cell>
+    <Cell ss:StyleID="tarih"><Data ss:Type="DateTime">2026-01-15T00:00:00.000</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Market</Data></Cell>
+    <Cell ss:StyleID="tutar"><Data ss:Type="Number">6400</Data></Cell>
+    <Cell ss:StyleID="oran"><Data ss:Type="Number">0.215</Data></Cell>
+    <Cell ss:StyleID="tarih"><Data ss:Type="DateTime">2026-02-01T00:00:00.000</Data></Cell>
+   </Row>
+   <Row>
+    <Cell><Data ss:Type="String">Toplam</Data></Cell>
+    <Cell ss:StyleID="tutar" ss:Formula="=SUM(R[-2]C:R[-1]C)"><Data ss:Type="Number">18900.5</Data></Cell>
+   </Row>
+   <Row ss:Index="6">
+    <Cell ss:MergeAcross="3" ss:StyleID="orta"><Data ss:Type="String">Birleştirilmiş başlık</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+ <Worksheet ss:Name="Notlar">
+  <Table>
+   <Row><Cell><Data ss:Type="String">İkinci sayfa</Data></Cell></Row>
+  </Table>
+ </Worksheet>
+</Workbook>

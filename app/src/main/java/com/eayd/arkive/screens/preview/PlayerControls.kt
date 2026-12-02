@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Milisaniyeyi "dakika:saniye" olarak yazar. */
 internal fun formatMillis(ms: Int): String {
@@ -30,7 +31,7 @@ internal fun TrackPosition(playing: Boolean, dragging: Boolean, current: () -> I
     LaunchedEffect(playing) {
         while (playing) {
             if (!isDragging) runCatching { read() }.getOrNull()?.let(onPosition)
-            delay(250)
+            delay(250.milliseconds)
         }
     }
 }

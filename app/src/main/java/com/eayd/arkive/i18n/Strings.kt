@@ -107,16 +107,14 @@ interface DocsStrings {
     val unreadableMaybeCorrupt: String
     val pdfOpenFailed: String
     val pdfTooBigForPassword: String
-    val encryptedWordUnreadable: String
-    val wordTooBig: String
+    val encryptedOfficeUnreadable: String
     val wordNotDocxOrCorrupt: String
     val encryptionInfoMissing: String
     val encryptedContentMissing: String
     val encryptionInfoCorrupt: String
-    val wordEncryptionUnsupported: String
-    val encryptedWordUnreadableMaybeCorrupt: String
+    val officeEncryptionUnsupported: String
+    val encryptedOfficeUnreadableMaybeCorrupt: String
     val encryptedContentCorrupt: String
-    val fileCorrupt: String
     val password: String
     val wordUnreadable: String
     val wordUnreadableCorrupt: String
@@ -127,19 +125,19 @@ interface DocsStrings {
     val pieceTableCorrupt: String
     val pieceTableNotFound: String
     val wordOldVersion: String
+    val rtfNotRtf: String
+    val odfUnreadable: String
+    val epubUnreadable: String
+    val odfEncryptionUnsupported: String
+    val formatUnknown: String
     val wordUnreadableMaybeCorrupt: String
-    val wordCorrupt: String
-    val wordNoBody: String
     val footnotes: String
     val notOle: String
     val oleCorrupt: String
     val oleTooBig: String
     val oleStreamTooBig: String
     val encryptedWordCorrupt: String
-    val notWordExpected: String
     val tooBigForPreview: String
-    val notWord: String
-    val xmlUnsupportedEncoding: String
     val xmlUnsafe: String
     fun xmlUnreadableWith(message: Any?): String
     val xmlUnreadable: String
@@ -147,10 +145,13 @@ interface DocsStrings {
     val xmlTooDeep: String
     val excelUnreadable: String
     val powerPointUnreadable: String
-    val encryptedExcelUnreadable: String
+    val chartTitle: String
+    val oldPowerPoint: String
+    val binaryExcel: String
+    fun seriesName(number: Any?): String
+    fun slideName(number: Any?): String
     val encryptedPowerPointUnreadable: String
     val officeTooBig: String
-    val legacyOfficeEncrypted: String
 }
 
 /** Birçok ekranda geçen kısa metinler. */
@@ -471,6 +472,7 @@ interface PreviewStrings {
     val passwordProtected: String
     val enterPassword: String
     fun page(index: Any?): String
+    fun pageOf(index: Any?, count: Any?): String
     val title: String
     fun passwordBody(name: Any?): String
     val passwordNote: String
@@ -479,8 +481,15 @@ interface PreviewStrings {
     val videoFailed: String
     val back10: String
     val forward10: String
-    val wordTruncated: String
-    val imageUnavailable: String
+    val sheets: String
+    val noSlides: String
+    val openInApp: String
+    val openInOtherApp: String
+    val officeIncomplete: String
+    val officeNotShown: String
+    val noAppToOpen: String
+    val openFailed: String
+    fun tooBigToOpen(size: Any?): String
 }
 
 /** Çöp kutusu. */

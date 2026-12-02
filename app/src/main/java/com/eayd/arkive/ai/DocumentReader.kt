@@ -2,6 +2,7 @@ package com.eayd.arkive.ai
 
 import android.content.Context
 import com.eayd.arkive.data.AppSettings
+import com.eayd.arkive.doc.android.AndroidFonts
 import com.eayd.arkive.i18n.AppLanguage
 import com.eayd.arkive.i18n.Txt
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
@@ -9,31 +10,17 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
-import com.eayd.arkive.word.WordFormatException
-import com.eayd.arkive.word.WordLoader
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
-import java.util.zip.ZipInputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Telefonda açılan belgenin metni ve ölçüleri. */
-class ReadDocument(val text: String, val stats: DocumentStats)
-
-/** Dosya telefonda açılamadı (bozuk ya da desteklenmiyor). Ağ hatası değildir. */
-class UnreadableDocumentException(message: String, cause: Throwable? = null) : Exception(message, cause)
-
-/** Dosya parolalı. [wrong] verilen parolanın yanlış olduğunu söyler. */
-class PasswordException(val wrong: Boolean) : Exception(if (wrong) Txt.docs.wrongPassword else Txt.docs.passwordProtected)
-
 /** Küçük dosyalardan metni ve kelime, sayfa, görsel sayısını çıkarır. */
 object DocumentReader {
-
-    private const val MAX_XML_BYTES = 8 * 1024 * 1024
 
     /** Dosyayı okur. Parola gerekiyorsa ya da yanlışsa [PasswordException] atar. */
     suspend fun read(context: Context, file: File, kind: SummarizableKind, password: String? = null): ReadDocument =
@@ -42,22 +29,21 @@ object DocumentReader {
                 when (kind) {
                     SummarizableKind.Text -> readText(file)
                     SummarizableKind.Pdf -> readPdf(context, file, password)
-                    SummarizableKind.Docx -> readDocx(file, password)
-                    SummarizableKind.Xlsx, SummarizableKind.Pptx -> readOffice(file, kind, password)
+                    SummarizableKind.Docx -> {
+                        AndroidFonts.ensure(context)
+                        readWord(file.readBytes(), password)
+                    }
+                    SummarizableKind.Xlsx, SummarizableKind.Pptx -> {
+                        AndroidFonts.ensure(context)
+                        readOffice(file.readBytes(), kind, password)
+                    }
                 }
             } catch (e: IOException) {
                 throw UnreadableDocumentException(Txt.docs.unreadableMaybeCorrupt, e)
+            } catch (e: OutOfMemoryError) {
+                throw UnreadableDocumentException(Txt.docs.officeTooBig)
             }
         }
-
-    /** Context gerektirmeyen Word okuma. */
-    suspend fun readDocxFile(file: File, password: String? = null): ReadDocument = withContext(Dispatchers.IO) {
-        try {
-            readDocx(file, password)
-        } catch (e: IOException) {
-            throw UnreadableDocumentException(Txt.docs.unreadableMaybeCorrupt, e)
-        }
-    }
 
     /** Parolalı PDF'in parolasız kopyasını [out]'a yazar; kopyayı silmek çağıranın işidir. */
     suspend fun unlockPdf(context: Context, source: File, password: String, out: File) = withContext(Dispatchers.IO) {
@@ -124,101 +110,36 @@ object DocumentReader {
         }
     }
 
-    /** Eski .doc dosyasını okur. */
-    internal fun readLegacyWord(bytes: ByteArray, password: String?): ReadDocument {
-        val doc = WordLoader.load(bytes, password)
-        val text = doc.summaryText()
+    /** Word belgesini okur (.docx, .doc, parolalıları; uzantısı yanlış RTF ve web sayfaları da); türü içerikten anlar. */
+    private fun readWord(bytes: ByteArray, password: String?): ReadDocument {
+        val doc = try {
+            OfficeText.word(bytes, password)
+        } catch (e: OfficeTextException) {
+            throw unreadable(e, Txt.docs.wordUnreadableMaybeCorrupt)
+        }
+        val text = OfficeText.wordText(doc)
         return ReadDocument(text, DocumentStats(words = countWords(text), pages = null, images = doc.imageCount))
     }
 
-    /** Word belgesini okur; türü uzantıdan değil içerikten anlar. */
-    private fun readDocx(file: File, password: String?): ReadDocument {
-        var bytes = file.readBytes()
-        if (AiPolicy.isLegacyOffice(bytes)) return readLegacyWord(bytes, password)
-        if (AiPolicy.isEncryptedOffice(bytes)) {
-            if (password.isNullOrEmpty()) throw PasswordException(wrong = false)
-            bytes = try {
-                OfficeCrypto.decrypt(bytes, password)
-            } catch (e: WrongPasswordException) {
-                throw PasswordException(wrong = true)
-            } catch (e: OfficeCryptoException) {
-                throw UnreadableDocumentException(e.message ?: Txt.docs.encryptedWordUnreadable, e)
-            }
-        }
-        var xml: String? = null
-        var images = 0
-        ZipInputStream(bytes.inputStream().buffered()).use { zip ->
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                when {
-                    entry.name == "word/document.xml" -> {
-                        val out = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(16 * 1024)
-                        while (true) {
-                            val n = zip.read(buffer)
-                            if (n < 0) break
-                            if (out.size() + n > MAX_XML_BYTES) throw UnreadableDocumentException(Txt.docs.wordTooBig)
-                            out.write(buffer, 0, n)
-                        }
-                        xml = out.toString(Charsets.UTF_8.name())
-                    }
-                    entry.name.startsWith("word/media/") && !entry.isDirectory -> images++
-                }
-            }
-        }
-        val raw = xml ?: throw UnreadableDocumentException(Txt.docs.wordNotDocxOrCorrupt)
-        val text = docxXmlToText(raw)
-        return ReadDocument(text, DocumentStats(words = countWords(text), pages = null, images = images))
-    }
-
     /**
-     * Excel ya da PowerPoint dosyasını okur; türü içerikten anlar (.xlsx/.pptx, eski .xls/.ppt ya da .xls adlı HTML).
-     * Parolalı .xlsx ve .pptx önce çözülür; parolalı eski dosyalar telefonda açılmaz.
+     * Excel ya da PowerPoint dosyasını okur; türü içerikten anlar (.xlsx/.pptx, eski .xls/.ppt, parolalıları ya da .xls
+     * adlı HTML).
      */
-    private fun readOffice(file: File, kind: SummarizableKind, password: String?): ReadDocument {
+    private fun readOffice(bytes: ByteArray, kind: SummarizableKind, password: String?): ReadDocument {
         val excel = kind == SummarizableKind.Xlsx
         val english = AppSettings.summaryLanguage.value == AppLanguage.English
-        val unreadable = if (excel) Txt.docs.excelUnreadable else Txt.docs.powerPointUnreadable
-        var bytes = file.readBytes()
-        if (AiPolicy.isEncryptedOffice(bytes)) {
-            if (password.isNullOrEmpty()) throw PasswordException(wrong = false)
-            bytes = try {
-                OfficeCrypto.decrypt(bytes, password)
-            } catch (e: WrongPasswordException) {
-                throw PasswordException(wrong = true)
-            } catch (e: OfficeCryptoException) {
-                val message = if (excel) Txt.docs.encryptedExcelUnreadable else Txt.docs.encryptedPowerPointUnreadable
-                throw UnreadableDocumentException(message, e)
-            }
-        }
         val text = try {
             when {
-                AiPolicy.isLegacyOffice(bytes) -> if (excel) LegacyXls.text(bytes) else LegacyPpt.text(bytes, english)
-                excel -> OfficeText.markupTable(bytes) ?: OfficeText.excel(bytes)
-                else -> OfficeText.powerPoint(bytes, english)
+                !excel -> OfficeText.powerPoint(bytes, english, password)
+                else -> OfficeText.markupTable(bytes) ?: OfficeText.excel(bytes, password)
             }
         } catch (e: OfficeTextException) {
-            val message = when {
-                e.encrypted -> Txt.docs.legacyOfficeEncrypted
-                e.tooBig -> Txt.docs.officeTooBig
-                else -> unreadable
-            }
-            throw UnreadableDocumentException(message, e)
-        } catch (e: WordFormatException) {
-            throw UnreadableDocumentException(unreadable, e)
+            throw unreadable(e, if (excel) Txt.docs.excelUnreadable else Txt.docs.powerPointUnreadable)
         }
         val clean = text.lines().joinToString("\n") { it.trim() }.replace(Regex("\n{3,}"), "\n\n").trim()
         return ReadDocument(clean, DocumentStats(words = countWords(clean), pages = null, images = 0))
     }
 
-    /** document.xml'den düz metin çıkarır. */
-    internal fun docxXmlToText(xml: String): String = xml
-        .replace("</w:p>", "\n")
-        .replace(Regex("<w:tab\\s*/>"), " ")
-        .replace(Regex("<w:br\\s*/>"), "\n")
-        .replace(Regex("<[^>]+>"), "")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
-        .lines().joinToString("\n") { it.trim() }
-        .replace(Regex("\n{3,}"), "\n\n")
-        .trim()
+    private fun unreadable(e: OfficeTextException, fallback: String): UnreadableDocumentException =
+        UnreadableDocumentException(if (e.tooBig) Txt.docs.officeTooBig else e.message ?: fallback, e)
 }

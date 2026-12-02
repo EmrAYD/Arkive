@@ -2,11 +2,15 @@ package com.eayd.arkive.ai
 
 import java.util.zip.GZIPInputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 
-/** Eski Excel (.xls) ve PowerPoint (.ppt) okuma. Örnek dosyalar LibreOffice ile üretildi (backend'deki make_legacy_office.py). */
+/**
+ * Eski Excel (.xls) ve PowerPoint (.ppt) dosyalarından özet metni. Örnek dosyalar LibreOffice ile üretildi (backend'deki
+ * make_legacy_office.py; parolalı dosyanın parolası "parola123").
+ */
 class LegacyOfficeTest {
 
     private fun resource(name: String): ByteArray {
@@ -19,18 +23,26 @@ class LegacyOfficeTest {
     fun legacyExcelIsReadLikeXlsx() {
         assertEquals(
             "# Satışlar\nÜrün | Adet | Tarih\nKırmızı kalem | 3 | 2026-11-28\nDefter | 0.1 | 0.3\n# Notlar\nKasım sonu sayımı",
-            LegacyXls.text(resource("tablo.xls")),
+            OfficeText.excel(resource("tablo.xls")),
         )
     }
 
     @Test
-    fun passwordProtectedLegacyExcelIsReportedAsEncrypted() {
+    fun passwordProtectedLegacyExcelAsksForThePassword() {
+        val bytes = resource("parolali.xls")
         try {
-            LegacyXls.text(resource("parolali.xls"))
-            fail("parolalı dosya okunmamalıydı")
-        } catch (e: OfficeTextException) {
-            assertTrue(e.encrypted)
+            OfficeText.excel(bytes)
+            fail("parola sorulmalıydı")
+        } catch (e: PasswordException) {
+            assertFalse(e.wrong)
         }
+        try {
+            OfficeText.excel(bytes, "yanlis")
+            fail("yanlış parola kabul edilmemeli")
+        } catch (e: PasswordException) {
+            assertTrue(e.wrong)
+        }
+        assertTrue(OfficeText.excel(bytes, "parola123").startsWith("# Satışlar\nÜrün | Adet | Tarih"))
     }
 
     @Test
@@ -56,7 +68,7 @@ class LegacyOfficeTest {
             LegacyPpt.text(resource("tablo.xls"), english = false)
             fail("Excel dosyası sunu gibi okunmamalıydı")
         } catch (e: OfficeTextException) {
-            assertTrue(!e.encrypted)
+            assertFalse(e.tooBig)
         }
     }
 

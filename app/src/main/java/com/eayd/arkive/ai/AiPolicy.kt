@@ -128,26 +128,6 @@ object AiPolicy {
         return manyImages || scanned
     }
 
-    private val oleMagic = byteArrayOf(0xD0.toByte(), 0xCF.toByte(), 0x11, 0xE0.toByte(), 0xA1.toByte(), 0xB1.toByte(), 0x1A, 0xE1.toByte())
-    private val encryptedPackageName = "EncryptedPackage".toByteArray(Charsets.UTF_16LE)
-
-    private fun isOle(bytes: ByteArray): Boolean =
-        bytes.size > oleMagic.size && oleMagic.indices.all { bytes[it] == oleMagic[it] }
-
-    /** Parolalı Office dosyası mı (.docx, .xlsx, .pptx)? Şifreli olanlar eski OLE kapsayıcısının içinde gelir. */
-    fun isEncryptedOffice(bytes: ByteArray): Boolean = isOle(bytes) && indexOf(bytes, encryptedPackageName) >= 0
-
-    /** Eski ikili Office dosyası mı (.doc, .xls, .ppt; parolalı ya da parolasız). */
-    fun isLegacyOffice(bytes: ByteArray): Boolean = isOle(bytes) && !isEncryptedOffice(bytes)
-
-    private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
-        outer@ for (start in 0..haystack.size - needle.size) {
-            for (i in needle.indices) if (haystack[start + i] != needle[i]) continue@outer
-            return start
-        }
-        return -1
-    }
-
     private val textExtensions = setOf(
         "txt", "md", "markdown", "csv", "tsv", "json", "xml", "yaml", "yml", "log", "ini", "conf", "html", "htm",
     )

@@ -4,6 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -182,6 +183,76 @@ class OfficeTextTest {
         } catch (e: OfficeTextException) {
             assertTrue(e.tooBig)
         }
+    }
+
+    private fun res(path: String): ByteArray = javaClass.getResourceAsStream(path)!!.use { it.readBytes() }
+
+    @Test
+    fun wordDocumentsGiveOneTrimmedLinePerParagraph() {
+        for (name in listOf("/word/hizalama.docx", "/doc/flow/hizalama.odt", "/doc/flow/hizalama.rtf")) {
+            val text = OfficeText.wordText(OfficeText.word(res(name), null))
+            for (s in listOf("Sola yaslı", "Ortalanmış paragraf", "Sağa yaslı paragraf")) assertTrue("$name: $s", text.contains(s))
+            assertFalse(name, text.contains("\n\n\n"))
+            assertTrue(name, text.lines().all { it == it.trim() })
+        }
+    }
+
+    @Test
+    fun wordTablesBecomeRowsInPlace() {
+        val w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        fun p(text: String) = "<w:p><w:r><w:t xml:space=\"preserve\">$text</w:t></w:r></w:p>"
+        val docx = zip(
+            "word/document.xml" to "<w:document xmlns:w=\"$w\"><w:body>" + p("Başlık") +
+                "<w:tbl><w:tr><w:tc>${p("A1")}</w:tc><w:tc>${p("B1")}${p("ikinci")}</w:tc></w:tr>" +
+                "<w:tr><w:tc>${p("")}</w:tc><w:tc>${p("")}</w:tc></w:tr></w:tbl>" + p("  Son  ") + "</w:body></w:document>",
+        )
+        assertEquals("Başlık\nA1 | B1 ikinci\nSon", OfficeText.wordText(OfficeText.word(docx, null)))
+    }
+
+    @Test
+    fun presentationFilesAreReadSlideBySlide() {
+        for (name in listOf("/doc/slides/sunum.pptx", "/doc/slides/sunum.ppt")) {
+            val text = OfficeText.powerPoint(res(name), english = false)
+            assertTrue(name, text.startsWith("# Slayt 1\n"))
+            for (s in listOf("Arkive sunum testi", "Birinci madde", "# Slayt 2")) assertTrue("$name: $s", text.contains(s))
+        }
+    }
+
+    @Test
+    fun encryptedFilesAskForThePasswordAndOpenWithIt() {
+        val readers = listOf<Pair<String, (ByteArray, String?) -> String>>(
+            "/doc/flow/parolali.docx" to { b, p -> OfficeText.wordText(OfficeText.word(b, p)) },
+            "/doc/flow/parolali.doc" to { b, p -> OfficeText.wordText(OfficeText.word(b, p)) },
+            "/doc/slides/parolali.pptx" to { b, p -> OfficeText.powerPoint(b, english = false, password = p) },
+            "/doc/slides/parolali.ppt" to { b, p -> OfficeText.powerPoint(b, english = false, password = p) },
+            "/doc/sheet/parolali.xlsx" to { b, p -> OfficeText.excel(b, p) },
+            "/doc/sheet/parolali.xls" to { b, p -> OfficeText.excel(b, p) },
+        )
+        for ((name, read) in readers) {
+            val bytes = res(name)
+            try {
+                read(bytes, null)
+                fail("$name: parola sorulmalıydı")
+            } catch (e: PasswordException) {
+                assertFalse(name, e.wrong)
+            }
+            try {
+                read(bytes, "yanlis")
+                fail("$name: yanlış parola kabul edilmemeli")
+            } catch (e: PasswordException) {
+                assertTrue(name, e.wrong)
+            }
+            assertTrue(name, read(bytes, "parola123").isNotBlank())
+        }
+    }
+
+    @Test
+    fun spreadsheetSummariesSkipChartSheetsAndKeepEveryWorksheet() {
+        val text = OfficeText.excel(res("/doc/sheet/tablo.xlsx"))
+        assertTrue(text, text.startsWith("# Bütçe\nKalem | Tutar | Oran | Tarih\nKira | 12500.5 | 0.42 | 2026-01-15"))
+        assertTrue(text, text.contains("Toplam | 23771.25"))
+        assertTrue(text, text.endsWith("# Notlar\nİkinci sayfa\nÇğıöşü ÇĞİÖŞÜ\n | 42"))
+        assertEquals(text, OfficeText.excel(res("/doc/sheet/tablo.xls")))
     }
 
     @Test

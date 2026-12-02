@@ -1,10 +1,29 @@
 package com.eayd.arkive.ai
 
-import com.eayd.arkive.word.WordFormatException
-import com.eayd.arkive.word.XNode
-import com.eayd.arkive.word.Xml
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
+import com.eayd.arkive.doc.DocPasswordException
+import com.eayd.arkive.doc.DocumentLoader
+import com.eayd.arkive.doc.ZipLimits
+import com.eayd.arkive.doc.flow.AnchorInline
+import com.eayd.arkive.doc.flow.Block
+import com.eayd.arkive.doc.flow.BreakInline
+import com.eayd.arkive.doc.flow.FieldInline
+import com.eayd.arkive.doc.flow.FlowDoc
+import com.eayd.arkive.doc.flow.Paragraph
+import com.eayd.arkive.doc.flow.TabInline
+import com.eayd.arkive.doc.flow.Table
+import com.eayd.arkive.doc.flow.TextInline
+import com.eayd.arkive.doc.flow.VMerge
+import com.eayd.arkive.doc.ole.OleFile
+import com.eayd.arkive.doc.ooxml.DocTooBigException
+import com.eayd.arkive.doc.ooxml.OfficeCrypto
+import com.eayd.arkive.doc.ooxml.OfficeCryptoException
+import com.eayd.arkive.doc.ooxml.OpcPackage
+import com.eayd.arkive.doc.ooxml.WrongPasswordException
+import com.eayd.arkive.doc.sheet.CellError
+import com.eayd.arkive.doc.sheet.RichText
+import com.eayd.arkive.doc.sheet.Workbook
+import com.eayd.arkive.doc.xml.DocFormatException
+import com.eayd.arkive.doc.xml.XmlNode
 import java.math.BigDecimal
 import java.math.MathContext
 import java.nio.ByteBuffer
@@ -15,44 +34,28 @@ import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
 import java.util.TimeZone
-import java.util.zip.ZipException
-import java.util.zip.ZipInputStream
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToLong
 
-/**
- * Excel ya da PowerPoint dosyası okunamadı. [tooBig] dosyanın açılınca sınırı aştığını, [encrypted] eski biçimdeki
- * (.xls, .ppt) dosyanın parolalı olduğunu söyler.
- */
+/** Belge okunamadı. [tooBig] dosyanın açılınca sınırı aştığını söyler; [message] varsa nedeni anlatır. */
 internal class OfficeTextException(
     val tooBig: Boolean = false,
-    val encrypted: Boolean = false,
+    message: String? = null,
     cause: Throwable? = null,
-) : Exception(cause)
+) : Exception(message, cause)
 
 /**
- * Excel ve PowerPoint dosyalarından özetlenecek düz metni çıkarır; sunucudaki openpyxl ve python-pptx okumasıyla aynı
- * biçimi verir. Android'e bağlı değil, testlerle denenir.
+ * Word, Excel ve PowerPoint dosyalarından özetlenecek düz metni çıkarır; ön izlemenin okuyucularını kullanır. Excel ve
+ * PowerPoint metni sunucudaki openpyxl ve python-pptx okumasıyla aynı biçimdedir. Parolalı dosyada parola yoksa ya da
+ * yanlışsa [PasswordException] atar. Android'e bağlı değil, testlerle denenir.
  */
 internal object OfficeText {
 
-    /** Zip'teki bir parçanın açılmış en büyük boyutu. */
-    private const val MAX_PART_BYTES = 8 * 1024 * 1024
-
-    /** Okunan bütün parçaların açılmış toplamı. */
-    private const val MAX_TOTAL_BYTES = 32 * 1024 * 1024
-
-    /** Excel'in en fazla sütun sayısı (XFD). */
-    private const val MAX_COLUMNS = 16_384
-
-    /** Excel'in hazır tarih ve saat biçimleri (numFmtId). */
-    private val BUILTIN_DATE_FORMATS = (14..22).toSet() + (45..47)
-
-    /** Biçimde tarih harfi aranmadan önce silinenler: tırnaklı yazılar, kaçışlı karakterler, renk ve yerel ayar. */
     private val FORMAT_NOISE = Regex("\\[(?!h{1,2}\\]|m{1,2}\\]|s{1,2}\\])[^\\]]*\\]|\\\\.|\"[^\"]*\"")
     private val DATE_LETTERS = Regex("[dmyhs]", RegexOption.IGNORE_CASE)
     private val WHITESPACE = Regex("\\s+")
+    private val BLANK_LINES = Regex("\n{3,}")
 
     private val MARKUP_DROP = Regex(
         "<(script|style|head)\\b.*?</\\1\\s*>|<!--.*?-->",
@@ -63,55 +66,123 @@ internal object OfficeText {
     private val MARKUP_TAG = Regex("<[^>]*>")
     private val ENTITY = Regex("&(#[xX][0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos|nbsp);")
 
-    /** Excel sayfaları: her sayfa "# Sayfa adı" başlığıyla, her satır hücreleri " | " ile ayrılmış tek satır. */
-    fun excel(bytes: ByteArray): String = readable {
-        val parts = unzip(bytes) { it.startsWith("xl/") && (it.endsWith(".xml") || it.endsWith(".rels")) }
-        val workbook = parts["xl/workbook.xml"]?.let(Xml::parse) ?: throw OfficeTextException()
-        val targets = relationships(parts["xl/_rels/workbook.xml.rels"], "xl/")
-        val shared = parts["xl/sharedStrings.xml"]?.let { Xml.parse(it).children("si").map(::textOf) }.orEmpty()
-        val dates = parts["xl/styles.xml"]?.let { dateStyles(Xml.parse(it)) }.orEmpty()
-        val date1904 = workbook.child("workbookPr")?.attr("date1904")?.let { it == "1" || it == "true" } == true
+    private val SLIDE_FILE = Regex("ppt/slides/slide(\\d+)\\.xml")
+
+    /** Word belgesi (ve RTF, web sayfası olarak kaydedilmiş belge): her paragraf bir satır, tablolar hücre hücre. */
+    fun word(bytes: ByteArray, password: String?): FlowDoc = readable { DocumentLoader.read(bytes, password, ZipLimits.SUMMARY) }
+
+    /**
+     * Belgenin özet metni: her paragraf bir satır, tablo satırları hücreleri " | " ile ayrılmış tek satır (belgedeki
+     * yerinde), metin kutuları paragraflarından sonra, dipnot ve son notlar en sonda. Satırlar kırpılır, art arda boş
+     * satırlar ikiye iner.
+     */
+    fun wordText(doc: FlowDoc): String {
         val lines = ArrayList<String>()
-        for (sheet in workbook.child("sheets")?.children("sheet").orEmpty()) {
-            val xml = targets[sheet.attr("id")]?.let(parts::get) ?: continue
-            lines += "# ${sheet.attr("name").orEmpty()}"
-            val rows = Xml.parse(xml).child("sheetData")?.children("row").orEmpty()
-            for (row in rows) {
+        for (section in doc.sections) flowLines(section.blocks, lines)
+        for (note in doc.footnotes.values) flowLines(note, lines)
+        for (note in doc.endnotes.values) flowLines(note, lines)
+        return lines.joinToString("\n") { it.trim() }.replace(BLANK_LINES, "\n\n").trim()
+    }
+
+    private fun flowLines(blocks: List<Block>, out: MutableList<String>) {
+        for (block in blocks) when (block) {
+            is Paragraph -> {
+                val boxes = ArrayList<List<Block>>()
+                val sb = StringBuilder()
+                for (inline in block.inlines) when (inline) {
+                    is TextInline -> sb.append(inline.text)
+                    is TabInline -> sb.append(' ')
+                    is BreakInline -> sb.append('\n')
+                    is FieldInline -> sb.append(inline.fallback)
+                    is AnchorInline -> inline.obj.text?.let { boxes += it.blocks }
+                    else -> Unit
+                }
+                out += sb.toString().lines().joinToString("\n") { it.trim() }
+                for (box in boxes) flowLines(box, out)
+            }
+            is Table -> for (row in block.rows) {
+                val cells = row.cells.filter { it.vMerge != VMerge.Continue }.map { cell ->
+                    val inner = ArrayList<String>()
+                    flowLines(cell.blocks, inner)
+                    collapse(inner.joinToString(" "))
+                }
+                if (cells.any { it.isNotEmpty() }) out += cells.joinToString(" | ")
+            }
+        }
+    }
+
+    /** Excel sayfaları: her sayfa "# Sayfa adı" başlığıyla, her satır hücreleri " | " ile ayrılmış tek satır. */
+    fun excel(bytes: ByteArray, password: String? = null): String =
+        readable { summary(DocumentLoader.workbook(bytes, password, ZipLimits.SUMMARY)) }
+
+    /** Çalışma kitabının özet metni; grafik sayfaları atlanır. */
+    fun summary(book: Workbook): String {
+        val lines = ArrayList<String>()
+        for (sheet in book.sheets) {
+            if (sheet.chart != null) continue
+            lines += "# ${sheet.name}"
+            for (row in sheet.rows) {
                 val cells = ArrayList<String>()
-                for (cell in row.children("c")) {
-                    val column = cell.attr("r")?.let(::columnOf) ?: cells.size
-                    if (column !in 0 until MAX_COLUMNS) continue
-                    while (cells.size <= column) cells += ""
-                    cells[column] = cellText(cell, shared, dates, date1904)
+                for (cell in row.cells) {
+                    val value = cell.value ?: continue
+                    val text = when (value) {
+                        is Double -> number(value, isDateFormat(book.style(cell.style).format ?: "General"), book.date1904)
+                        is Boolean -> if (value) "TRUE" else "FALSE"
+                        is RichText -> collapse(value.text)
+                        is CellError -> collapse(value.code)
+                        else -> collapse(value.toString())
+                    }
+                    while (cells.size <= cell.col) cells += ""
+                    cells[cell.col] = text
                 }
                 while (cells.isNotEmpty() && cells.last().isEmpty()) cells.removeAt(cells.lastIndex)
                 if (cells.isNotEmpty()) lines += cells.joinToString(" | ")
             }
         }
-        lines.joinToString("\n")
+        return lines.joinToString("\n")
     }
 
     /**
      * Sunu: slayt sırasıyla "# Slayt N" başlığı, metin kutuları, tablolar (hücreler " | " ile) ve konuşmacı notları.
+     * Eski .ppt sunuları [LegacyPpt] ile okunur.
      *
      * [english] özet İngilizce yazılacaksa başlıklar da İngilizce olur ("# Slide N", "Speaker notes").
      */
-    fun powerPoint(bytes: ByteArray, english: Boolean): String = readable {
-        val parts = unzip(bytes) { it.startsWith("ppt/") && (it.endsWith(".xml") || it.endsWith(".rels")) }
+    fun powerPoint(bytes: ByteArray, english: Boolean, password: String? = null): String = readable {
+        var data = bytes
+        if (OleFile.isOle(data)) {
+            val ole = OleFile(data)
+            if (!ole.hasStream("EncryptedPackage")) return@readable LegacyPpt.text(ole, english, password)
+            data = decrypt(data, password)
+        }
+        presentation(data, english)
+    }
+
+    private fun presentation(bytes: ByteArray, english: Boolean): String {
+        if (!OpcPackage.isZip(bytes)) throw OfficeTextException()
+        val limits = ZipLimits.SUMMARY
+        val pkg = OpcPackage.open(bytes, limits.maxPart, limits.maxTotal) { it.startsWith("ppt/") && (it.endsWith(".xml") || it.endsWith(".rels")) }
         val slideWord = if (english) "Slide" else "Slayt"
         val notesWord = if (english) "Speaker notes" else "Konuşmacı notu"
         val lines = ArrayList<String>()
-        slideOrder(parts).forEachIndexed { index, path ->
+        slideOrder(pkg).forEachIndexed { index, path ->
             lines += "# $slideWord ${index + 1}"
-            val slide = parts[path] ?: return@forEachIndexed
-            collectSlideLines(Xml.parse(slide), lines)
-            val notesPath = relationships(parts[relsPathOf(path)], path.substringBeforeLast('/') + "/", "/notesSlide")
-                .values.firstOrNull()
-            val notes = notesPath?.let(parts::get)?.let { notesText(Xml.parse(it)) }.orEmpty()
+            val slide = pkg.xml(path, keepWhitespace = true) ?: return@forEachIndexed
+            collectSlideLines(slide, lines)
+            val notes = pkg.targetOfType(path, "/notesSlide")?.let { pkg.xml(it, keepWhitespace = true) }?.let(::notesText).orEmpty()
             if (notes.isNotEmpty()) lines += "$notesWord: $notes"
         }
         if (lines.isEmpty()) throw OfficeTextException()
-        lines.joinToString("\n")
+        return lines.joinToString("\n")
+    }
+
+    /** Parolalı .docx, .xlsx ya da .pptx paketini çözer; parola verilmemişse Office'in varsayılan parolası denenir. */
+    private fun decrypt(bytes: ByteArray, password: String?): ByteArray = try {
+        OfficeCrypto.decrypt(bytes, password?.takeIf { it.isNotEmpty() } ?: "VelvetSweatshop")
+    } catch (e: WrongPasswordException) {
+        throw PasswordException(wrong = !password.isNullOrEmpty())
+    } catch (e: OfficeCryptoException) {
+        throw OfficeTextException(message = e.message, cause = e)
     }
 
     /**
@@ -135,12 +206,12 @@ internal object OfficeText {
     }
 
     /** UTF-8 değilse Windows-1254 (Türkçe) olarak okur. */
-    private fun decode(bytes: ByteArray): String {
+    fun decode(bytes: ByteArray): String {
         val strict = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
         return try {
-            strict.decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
+            strict.decode(ByteBuffer.wrap(bytes)).toString().removePrefix("﻿")
         } catch (e: CharacterCodingException) {
             String(bytes, Charset.forName("windows-1254"))
         }
@@ -161,117 +232,26 @@ internal object OfficeText {
         }
     }
 
-    /** Ayrıştırma hatalarını [OfficeTextException]'a çevirir. */
-    private inline fun readable(block: () -> String): String = try {
+    /** Okuyucu hatalarını özetin hatalarına çevirir: parola, aşırı büyük ya da okunamayan dosya. */
+    private inline fun <T> readable(block: () -> T): T = try {
         block()
-    } catch (e: WordFormatException) {
+    } catch (e: DocPasswordException) {
+        throw PasswordException(e.wrong)
+    } catch (e: DocTooBigException) {
+        throw OfficeTextException(tooBig = true, cause = e)
+    } catch (e: DocFormatException) {
+        if (e.cause is DocTooBigException) throw OfficeTextException(tooBig = true, cause = e)
+        throw OfficeTextException(message = e.message, cause = e)
+    } catch (e: OutOfMemoryError) {
+        throw OfficeTextException(tooBig = true)
+    } catch (e: StackOverflowError) {
+        throw OfficeTextException(tooBig = true)
+    } catch (e: RuntimeException) {
         throw OfficeTextException(cause = e)
-    } catch (e: ZipException) {
-        throw OfficeTextException(cause = e)
-    } catch (e: IllegalArgumentException) {
-        throw OfficeTextException(cause = e)
-    }
-
-    /** Zip'ten istenen parçaları açar; sınırı aşan dosya zip bombası sayılır. */
-    private fun unzip(bytes: ByteArray, wanted: (String) -> Boolean): Map<String, ByteArray> {
-        val parts = HashMap<String, ByteArray>()
-        var total = 0L
-        ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
-            val buffer = ByteArray(16 * 1024)
-            while (true) {
-                val entry = zip.nextEntry ?: break
-                val name = entry.name.removePrefix("/")
-                if (entry.isDirectory || !wanted(name)) continue
-                val out = ByteArrayOutputStream()
-                while (true) {
-                    val n = zip.read(buffer)
-                    if (n < 0) break
-                    total += n
-                    if (out.size() + n > MAX_PART_BYTES || total > MAX_TOTAL_BYTES) throw OfficeTextException(tooBig = true)
-                    out.write(buffer, 0, n)
-                }
-                parts[name] = out.toByteArray()
-            }
-        }
-        if (parts.isEmpty()) throw OfficeTextException()
-        return parts
-    }
-
-    /** İlişki dosyasındaki hedefler: kimlik -> zip içindeki yol. [typeSuffix] verilirse yalnızca o türdekiler. */
-    private fun relationships(xml: ByteArray?, base: String, typeSuffix: String? = null): Map<String, String> {
-        val root = xml?.let(Xml::parse) ?: return emptyMap()
-        val out = LinkedHashMap<String, String>()
-        for (rel in root.children("Relationship")) {
-            if (rel.attr("TargetMode") == "External") continue
-            if (typeSuffix != null && rel.attr("Type")?.endsWith(typeSuffix) != true) continue
-            val id = rel.attr("Id") ?: continue
-            val target = rel.attr("Target") ?: continue
-            out[id] = resolve(base, target)
-        }
-        return out
-    }
-
-    /** "ppt/slides/" ve "../notesSlides/notesSlide1.xml" -> "ppt/notesSlides/notesSlide1.xml". */
-    private fun resolve(base: String, target: String): String {
-        val path = if (target.startsWith("/")) target.removePrefix("/") else base + target
-        val out = ArrayList<String>()
-        for (part in path.split('/')) {
-            when (part) {
-                "", "." -> Unit
-                ".." -> if (out.isNotEmpty()) out.removeAt(out.lastIndex)
-                else -> out += part
-            }
-        }
-        return out.joinToString("/")
-    }
-
-    private fun relsPathOf(path: String): String =
-        path.substringBeforeLast('/') + "/_rels/" + path.substringAfterLast('/') + ".rels"
-
-    /** "AB12" -> 27. */
-    private fun columnOf(reference: String): Int? {
-        var column = 0
-        var letters = 0
-        for (ch in reference) {
-            if (ch !in 'A'..'Z' && ch !in 'a'..'z') break
-            column = column * 26 + (ch.uppercaseChar() - 'A' + 1)
-            letters++
-            if (letters > 3) return null
-        }
-        return if (letters == 0) null else column - 1
-    }
-
-    /** Yazının kendisi; Japonca okunuş ipuçları (rPh) atlanır. */
-    private fun textOf(node: XNode): String {
-        val sb = StringBuilder()
-        fun walk(n: XNode) {
-            if (n.name == "rPh") return
-            if (n.name == "t") sb.append(n.text)
-            for (kid in n.kids) walk(kid)
-        }
-        walk(node)
-        return sb.toString()
     }
 
     /** Boşlukları teke indirir; satır sonları da boşluk olur. */
     fun collapse(text: String): String = text.trim().split(WHITESPACE).filter { it.isNotEmpty() }.joinToString(" ")
-
-    private fun cellText(cell: XNode, shared: List<String>, dates: Set<Int>, date1904: Boolean): String {
-        val value = cell.child("v")?.text?.trim()
-        val text = when (cell.attr("t")) {
-            "s" -> value?.toIntOrNull()?.let(shared::getOrNull).orEmpty()
-            "inlineStr" -> cell.child("is")?.let(::textOf).orEmpty()
-            "str", "e" -> value.orEmpty()
-            "b" -> if (value == "1") "TRUE" else "FALSE"
-            else -> value?.let { number(it, cell.attr("s")?.toIntOrNull() in dates, date1904) }.orEmpty()
-        }
-        return collapse(text)
-    }
-
-    private fun number(raw: String, isDate: Boolean, date1904: Boolean): String {
-        val value = raw.toDoubleOrNull() ?: return raw
-        return number(value, isDate, date1904)
-    }
 
     /** Hücredeki sayının yazısı: tarih biçimliyse "2026-11-28", değilse 10 anlamlı basamak ("0.3", "12.5"). */
     fun number(value: Double, isDate: Boolean, date1904: Boolean): String {
@@ -309,21 +289,6 @@ internal object OfficeText {
         return if (seconds == 0L) date else "$date $time"
     }
 
-    /** Tarih ya da saat biçimli hücre stillerinin sıraları (cellXfs içindeki yerleri). */
-    private fun dateStyles(styles: XNode): Set<Int> {
-        val custom = styles.child("numFmts")?.children("numFmt").orEmpty()
-            .mapNotNull { f -> f.attr("numFmtId")?.toIntOrNull()?.let { it to f.attr("formatCode").orEmpty() } }
-            .toMap()
-        val out = HashSet<Int>()
-        styles.child("cellXfs")?.children("xf").orEmpty().forEachIndexed { index, xf ->
-            val id = xf.attr("numFmtId")?.toIntOrNull() ?: return@forEachIndexed
-            val code = custom[id]
-            val isDate = if (code != null) isDateFormat(code) else id in BUILTIN_DATE_FORMATS
-            if (isDate) out += index
-        }
-        return out
-    }
-
     /** Sayı biçimi tarih ya da saat mi ("dd.mm.yyyy", "h:mm"); tırnaklı yazılar ve renkler sayılmaz. */
     fun isDateFormat(code: String): Boolean {
         if (code.equals("General", ignoreCase = true)) return false
@@ -331,29 +296,27 @@ internal object OfficeText {
     }
 
     /** Slaytların sunudaki sırası; okunamazsa dosya numarasına göre. */
-    private fun slideOrder(parts: Map<String, ByteArray>): List<String> {
-        val numbered = parts.keys.mapNotNull { name ->
+    private fun slideOrder(pkg: OpcPackage): List<String> {
+        val numbered = pkg.names.mapNotNull { name ->
             SLIDE_FILE.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()?.let { it to name }
         }.sortedBy { it.first }.map { it.second }
-        val presentation = parts["ppt/presentation.xml"]?.let(Xml::parse) ?: return numbered
-        val targets = relationships(parts["ppt/_rels/presentation.xml.rels"], "ppt/", "/slide")
-        val ordered = presentation.child("sldIdLst")?.children("sldId").orEmpty().map { targets[it.attr("id")] }
-        return if (ordered.isNotEmpty() && ordered.all { it != null && it in parts }) ordered.filterNotNull() else numbered
+        val presentation = pkg.xml("ppt/presentation.xml") ?: return numbered
+        val targets = pkg.rels("ppt/presentation.xml").values.filter { !it.external && it.type.endsWith("/slide") }.associate { it.id to it.target }
+        val ordered = presentation.child("p:sldIdLst")?.children("p:sldId").orEmpty().map { targets[it["r:id"] ?: it["id"]] }
+        return if (ordered.isNotEmpty() && ordered.all { it != null && it in pkg.names }) ordered.filterNotNull() else numbered
     }
 
-    private val SLIDE_FILE = Regex("ppt/slides/slide(\\d+)\\.xml")
-
     /** Slayttaki paragraflar ve tablolar, belgedeki sırayla. */
-    private fun collectSlideLines(node: XNode, out: MutableList<String>) {
-        when (node.name) {
-            "a:tbl" -> {
+    private fun collectSlideLines(node: XmlNode, out: MutableList<String>) {
+        when {
+            node.name == "a:tbl" -> {
                 for (row in node.children("a:tr")) {
                     val cells = row.children("a:tc").map { cell -> collapse(paragraphs(cell).joinToString(" ")) }
                     if (cells.any { it.isNotEmpty() }) out += cells.joinToString(" | ")
                 }
                 return
             }
-            "txBody" -> {
+            node.localName == "txBody" -> {
                 val text = paragraphs(node).joinToString("\n").trim()
                 if (text.isNotEmpty()) out += text
                 return
@@ -363,9 +326,9 @@ internal object OfficeText {
     }
 
     /** Metin gövdesindeki paragrafların yazıları; satır sonları korunur. */
-    private fun paragraphs(body: XNode): List<String> {
+    private fun paragraphs(body: XmlNode): List<String> {
         val out = ArrayList<String>()
-        fun walk(n: XNode) {
+        fun walk(n: XmlNode) {
             if (n.name == "a:p") {
                 val sb = StringBuilder()
                 for (kid in n.kids) {
@@ -384,13 +347,13 @@ internal object OfficeText {
     }
 
     /** Not sayfasındaki asıl not alanının yazısı; slayt resmi ve sayfa numarası alanları atlanır. */
-    private fun notesText(notes: XNode): String {
+    private fun notesText(notes: XmlNode): String {
         val out = ArrayList<String>()
-        fun walk(n: XNode) {
-            if (n.name == "sp") {
-                val placeholder = n.child("nvSpPr")?.child("nvPr")?.child("ph")
-                if (placeholder?.attr("type") == "body") {
-                    n.child("txBody")?.let { out += paragraphs(it).joinToString("\n").trim() }
+        fun walk(n: XmlNode) {
+            if (n.localName == "sp") {
+                val placeholder = n.child("p:nvSpPr")?.child("p:nvPr")?.child("p:ph")
+                if (placeholder?.get("type") == "body") {
+                    n.child("p:txBody")?.let { out += paragraphs(it).joinToString("\n").trim() }
                 }
                 return
             }

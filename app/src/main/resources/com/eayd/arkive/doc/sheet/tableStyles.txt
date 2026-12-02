@@ -1,0 +1,494 @@
+#TableStyleMedium28
+wholeTable fc=T1;fill=T9:0.8;bl=thin:T9:0.4;br=thin:T9:0.4;bt=thin:T9:0.4;bb=thin:T9:0.4;bv=thin:T9:0.4;bh=thin:T9:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T9
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T9:0.6
+firstColumnStripe fill=T9:0.6
+#TableStyleMedium27
+wholeTable fc=T1;fill=T8:0.8;bl=thin:T8:0.4;br=thin:T8:0.4;bt=thin:T8:0.4;bb=thin:T8:0.4;bv=thin:T8:0.4;bh=thin:T8:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T8
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T8:0.6
+firstColumnStripe fill=T8:0.6
+#TableStyleMedium26
+wholeTable fc=T1;fill=T7:0.8;bl=thin:T7:0.4;br=thin:T7:0.4;bt=thin:T7:0.4;bb=thin:T7:0.4;bv=thin:T7:0.4;bh=thin:T7:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T7
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T7:0.6
+firstColumnStripe fill=T7:0.6
+#TableStyleMedium25
+wholeTable fc=T1;fill=T6:0.8;bl=thin:T6:0.4;br=thin:T6:0.4;bt=thin:T6:0.4;bb=thin:T6:0.4;bv=thin:T6:0.4;bh=thin:T6:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T6
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T6:0.6
+firstColumnStripe fill=T6:0.6
+#TableStyleMedium24
+wholeTable fc=T1;fill=T5:0.8;bl=thin:T5:0.4;br=thin:T5:0.4;bt=thin:T5:0.4;bb=thin:T5:0.4;bv=thin:T5:0.4;bh=thin:T5:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T5
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T5:0.6
+firstColumnStripe fill=T5:0.6
+#TableStyleMedium23
+wholeTable fc=T1;fill=T4:0.8;bl=thin:T4:0.4;br=thin:T4:0.4;bt=thin:T4:0.4;bb=thin:T4:0.4;bv=thin:T4:0.4;bh=thin:T4:0.4
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T4
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T4:0.6
+firstColumnStripe fill=T4:0.6
+#TableStyleMedium22
+wholeTable fc=T1;fill=T0:-0.15;bl=thin:T1;br=thin:T1;bt=thin:T1;bb=thin:T1;bv=thin:T1;bh=thin:T1
+headerRow b;fc=T1
+totalRow b;fc=T1;bt=medium:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T0:-0.35
+firstColumnStripe fill=T0:-0.35
+#TableStyleMedium21
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T9;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T9
+lastColumn b;fc=T0;fill=T9
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium20
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T8;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T8
+lastColumn b;fc=T0;fill=T8
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium19
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T7;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T7
+lastColumn b;fc=T0;fill=T7
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium18
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T6;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T6
+lastColumn b;fc=T0;fill=T6
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium17
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T5;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T5
+lastColumn b;fc=T0;fill=T5
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium16
+wholeTable fc=T1;bt=medium:T1;bb=medium:T1
+headerRow b;fc=T0;fill=T4;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T4
+lastColumn b;fc=T0;fill=T4
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium15
+wholeTable fc=T1;bl=thin:T1;br=thin:T1;bt=medium:T1;bb=medium:T1;bv=thin:T1;bh=thin:T1
+headerRow b;fc=T0;fill=T1;bb=medium:T1
+totalRow bt=double:T1
+firstColumn b;fc=T0;fill=T1
+lastColumn b;fc=T0;fill=T1
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleMedium14
+wholeTable fc=T1;fill=T9:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T9;bb=thick:T0
+totalRow b;fc=T0;fill=T9;bt=thick:T0
+firstColumn b;fc=T0;fill=T9
+lastColumn b;fc=T0;fill=T9
+firstRowStripe fill=T9:0.6
+firstColumnStripe fill=T9:0.6
+#TableStyleMedium13
+wholeTable fc=T1;fill=T8:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T8;bb=thick:T0
+totalRow b;fc=T0;fill=T8;bt=thick:T0
+firstColumn b;fc=T0;fill=T8
+lastColumn b;fc=T0;fill=T8
+firstRowStripe fill=T8:0.6
+firstColumnStripe fill=T8:0.6
+#TableStyleMedium12
+wholeTable fc=T1;fill=T7:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T7;bb=thick:T0
+totalRow b;fc=T0;fill=T7;bt=thick:T0
+firstColumn b;fc=T0;fill=T7
+lastColumn b;fc=T0;fill=T7
+firstRowStripe fill=T7:0.6
+firstColumnStripe fill=T7:0.6
+#TableStyleMedium11
+wholeTable fc=T1;fill=T6:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T6;bb=thick:T0
+totalRow b;fc=T0;fill=T6;bt=thick:T0
+firstColumn b;fc=T0;fill=T6
+lastColumn b;fc=T0;fill=T6
+firstRowStripe fill=T6:0.6
+firstColumnStripe fill=T6:0.6
+#TableStyleMedium10
+wholeTable fc=T1;fill=T5:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T5;bb=thick:T0
+totalRow b;fc=T0;fill=T5;bt=thick:T0
+firstColumn b;fc=T0;fill=T5
+lastColumn b;fc=T0;fill=T5
+firstRowStripe fill=T5:0.6
+firstColumnStripe fill=T5:0.6
+#TableStyleMedium9
+wholeTable fc=T1;fill=T4:0.8;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T4;bb=thick:T0
+totalRow b;fc=T0;fill=T4;bt=thick:T0
+firstColumn b;fc=T0;fill=T4
+lastColumn b;fc=T0;fill=T4
+firstRowStripe fill=T4:0.6
+firstColumnStripe fill=T4:0.6
+#TableStyleMedium8
+wholeTable fc=T1;fill=T0:-0.15;bv=thin:T0;bh=thin:T0
+headerRow b;fc=T0;fill=T1;bb=thick:T0
+totalRow b;fc=T0;fill=T1;bt=thick:T0
+firstColumn b;fc=T0;fill=T1
+lastColumn b;fc=T0;fill=T1
+firstRowStripe fill=T0:-0.35
+firstColumnStripe fill=T0:-0.35
+#TableStyleMedium7
+wholeTable fc=T1;bl=thin:T9:0.4;br=thin:T9:0.4;bt=thin:T9:0.4;bb=thin:T9:0.4;bh=thin:T9:0.4
+headerRow b;fc=T0;fill=T9
+totalRow b;fc=T1;bt=double:T9
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T9:0.8
+firstColumnStripe fill=T9:0.8
+#TableStyleMedium6
+wholeTable fc=T1;bl=thin:T8:0.4;br=thin:T8:0.4;bt=thin:T8:0.4;bb=thin:T8:0.4;bh=thin:T8:0.4
+headerRow b;fc=T0;fill=T8
+totalRow b;fc=T1;bt=double:T8
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T8:0.8
+firstColumnStripe fill=T8:0.8
+#TableStyleMedium5
+wholeTable fc=T1;bl=thin:T7:0.4;br=thin:T7:0.4;bt=thin:T7:0.4;bb=thin:T7:0.4;bh=thin:T7:0.4
+headerRow b;fc=T0;fill=T7
+totalRow b;fc=T1;bt=double:T7
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T7:0.8
+firstColumnStripe fill=T7:0.8
+#TableStyleMedium4
+wholeTable fc=T1;bl=thin:T6:0.4;br=thin:T6:0.4;bt=thin:T6:0.4;bb=thin:T6:0.4;bh=thin:T6:0.4
+headerRow b;fc=T0;fill=T6
+totalRow b;fc=T1;bt=double:T6
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T6:0.8
+firstColumnStripe fill=T6:0.8
+#TableStyleMedium3
+wholeTable fc=T1;bl=thin:T5:0.4;br=thin:T5:0.4;bt=thin:T5:0.4;bb=thin:T5:0.4;bh=thin:T5:0.4
+headerRow b;fc=T0;fill=T5
+totalRow b;fc=T1;bt=double:T5
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T5:0.8
+firstColumnStripe fill=T5:0.8
+#TableStyleMedium2
+wholeTable fc=T1;bl=thin:T4:0.4;br=thin:T4:0.4;bt=thin:T4:0.4;bb=thin:T4:0.4;bh=thin:T4:0.4
+headerRow b;fc=T0;fill=T4
+totalRow b;fc=T1;bt=double:T4
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T4:0.8
+firstColumnStripe fill=T4:0.8
+#TableStyleMedium1
+wholeTable fc=T1;bl=thin:T1;br=thin:T1;bt=thin:T1;bb=thin:T1;bh=thin:T1
+headerRow b;fc=T0;fill=T1
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleLight21
+wholeTable fc=T1;bl=thin:T9;br=thin:T9;bt=thin:T9;bb=thin:T9;bv=thin:T9;bh=thin:T9
+headerRow b;fc=T1;bb=medium:T9
+totalRow b;fc=T1;bt=double:T9
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T9:0.8
+firstColumnStripe fill=T9:0.8
+#TableStyleLight20
+wholeTable fc=T1;bl=thin:T8;br=thin:T8;bt=thin:T8;bb=thin:T8;bv=thin:T8;bh=thin:T8
+headerRow b;fc=T1;bb=medium:T8
+totalRow b;fc=T1;bt=double:T8
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T8:0.8
+firstColumnStripe fill=T8:0.8
+#TableStyleLight19
+wholeTable fc=T1;bl=thin:T7;br=thin:T7;bt=thin:T7;bb=thin:T7;bv=thin:T7;bh=thin:T7
+headerRow b;fc=T1;bb=medium:T7
+totalRow b;fc=T1;bt=double:T7
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T7:0.8
+firstColumnStripe fill=T7:0.8
+#TableStyleLight18
+wholeTable fc=T1;bl=thin:T6;br=thin:T6;bt=thin:T6;bb=thin:T6;bv=thin:T6;bh=thin:T6
+headerRow b;fc=T1;bb=medium:T6
+totalRow b;fc=T1;bt=double:T6
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T6:0.8
+firstColumnStripe fill=T6:0.8
+#TableStyleLight17
+wholeTable fc=T1;bl=thin:T5;br=thin:T5;bt=thin:T5;bb=thin:T5;bv=thin:T5;bh=thin:T5
+headerRow b;fc=T1;bb=medium:T5
+totalRow b;fc=T1;bt=double:T5
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T5:0.8
+firstColumnStripe fill=T5:0.8
+#TableStyleLight16
+wholeTable fc=T1;bl=thin:T4;br=thin:T4;bt=thin:T4;bb=thin:T4;bv=thin:T4;bh=thin:T4
+headerRow b;fc=T1;bb=medium:T4
+totalRow b;fc=T1;bt=double:T4
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T4:0.8
+firstColumnStripe fill=T4:0.8
+#TableStyleLight15
+wholeTable fc=T1;bl=thin:T1;br=thin:T1;bt=thin:T1;bb=thin:T1;bv=thin:T1;bh=thin:T1
+headerRow b;fc=T1;bb=medium:T1
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleLight14
+wholeTable fc=T1;bl=thin:T9;br=thin:T9;bt=thin:T9;bb=thin:T9
+headerRow b;fc=T0;fill=T9
+totalRow b;fc=T1;bt=double:T9
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T9
+secondRowStripe bt=thin:T9
+firstColumnStripe bl=thin:T9
+secondColumnStripe bl=thin:T9
+#TableStyleLight13
+wholeTable fc=T1;bl=thin:T8;br=thin:T8;bt=thin:T8;bb=thin:T8
+headerRow b;fc=T0;fill=T8
+totalRow b;fc=T1;bt=double:T8
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T8
+secondRowStripe bt=thin:T8
+firstColumnStripe bl=thin:T8
+secondColumnStripe bl=thin:T8
+#TableStyleLight12
+wholeTable fc=T1;bl=thin:T7;br=thin:T7;bt=thin:T7;bb=thin:T7
+headerRow b;fc=T0;fill=T7
+totalRow b;fc=T1;bt=double:T7
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T7
+secondRowStripe bt=thin:T7
+firstColumnStripe bl=thin:T7
+secondColumnStripe bl=thin:T7
+#TableStyleLight11
+wholeTable fc=T1;bl=thin:T6;br=thin:T6;bt=thin:T6;bb=thin:T6
+headerRow b;fc=T0;fill=T6
+totalRow b;fc=T1;bt=double:T6
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T6
+secondRowStripe bt=thin:T6
+firstColumnStripe bl=thin:T6
+secondColumnStripe bl=thin:T6
+#TableStyleLight10
+wholeTable fc=T1;bl=thin:T5;br=thin:T5;bt=thin:T5;bb=thin:T5
+headerRow b;fc=T0;fill=T5
+totalRow b;fc=T1;bt=double:T5
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T5
+secondRowStripe bt=thin:T5
+firstColumnStripe bl=thin:T5
+secondColumnStripe bl=thin:T5
+#TableStyleLight9
+wholeTable fc=T1;bl=thin:T4;br=thin:T4;bt=thin:T4;bb=thin:T4
+headerRow b;fc=T0;fill=T4
+totalRow b;fc=T1;bt=double:T4
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T4
+secondRowStripe bt=thin:T4
+firstColumnStripe bl=thin:T4
+secondColumnStripe bl=thin:T4
+#TableStyleLight8
+wholeTable fc=T1;bl=thin:T1;br=thin:T1;bt=thin:T1;bb=thin:T1
+headerRow b;fc=T0;fill=T1
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe bt=thin:T1
+secondRowStripe bt=thin:T1
+firstColumnStripe bl=thin:T1
+secondColumnStripe bl=thin:T1
+#TableStyleLight7
+wholeTable fc=T9:-0.25;bt=thin:T9;bb=thin:T9
+headerRow b;fc=T9:-0.25;bb=thin:T9
+totalRow b;fc=T9:-0.25;bt=thin:T9
+firstColumn b;fc=T9:-0.25
+lastColumn b;fc=T9:-0.25
+firstRowStripe fill=T9:0.8
+firstColumnStripe fill=T9:0.8
+#TableStyleLight6
+wholeTable fc=T8:-0.25;bt=thin:T8;bb=thin:T8
+headerRow b;fc=T8:-0.25;bb=thin:T8
+totalRow b;fc=T8:-0.25;bt=thin:T8
+firstColumn b;fc=T8:-0.25
+lastColumn b;fc=T8:-0.25
+firstRowStripe fill=T8:0.8
+firstColumnStripe fill=T8:0.8
+#TableStyleLight5
+wholeTable fc=T7:-0.25;bt=thin:T7;bb=thin:T7
+headerRow b;fc=T7:-0.25;bb=thin:T7
+totalRow b;fc=T7:-0.25;bt=thin:T7
+firstColumn b;fc=T7:-0.25
+lastColumn b;fc=T7:-0.25
+firstRowStripe fill=T7:0.8
+firstColumnStripe fill=T7:0.8
+#TableStyleLight4
+wholeTable fc=T6:-0.25;bt=thin:T6;bb=thin:T6
+headerRow b;fc=T6:-0.25;bb=thin:T6
+totalRow b;fc=T6:-0.25;bt=thin:T6
+firstColumn b;fc=T6:-0.25
+lastColumn b;fc=T6:-0.25
+firstRowStripe fill=T6:0.8
+firstColumnStripe fill=T6:0.8
+#TableStyleLight3
+wholeTable fc=T5:-0.25;bt=thin:T5;bb=thin:T5
+headerRow b;fc=T5:-0.25;bb=thin:T5
+totalRow b;fc=T5:-0.25;bt=thin:T5
+firstColumn b;fc=T5:-0.25
+lastColumn b;fc=T5:-0.25
+firstRowStripe fill=T5:0.8
+firstColumnStripe fill=T5:0.8
+#TableStyleLight2
+wholeTable fc=T4:-0.25;bt=thin:T4;bb=thin:T4
+headerRow b;fc=T4:-0.25;bb=thin:T4
+totalRow b;fc=T4:-0.25;bt=thin:T4
+firstColumn b;fc=T4:-0.25
+lastColumn b;fc=T4:-0.25
+firstRowStripe fill=T4:0.8
+firstColumnStripe fill=T4:0.8
+#TableStyleLight1
+wholeTable fc=T1;bt=thin:T1;bb=thin:T1
+headerRow b;fc=T1;bb=thin:T1
+totalRow b;fc=T1;bt=thin:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T0:-0.15
+firstColumnStripe fill=T0:-0.15
+#TableStyleDark11
+wholeTable fill=T8:0.8
+headerRow fc=T0;fill=T9
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T8:0.6
+firstColumnStripe fill=T8:0.6
+#TableStyleDark10
+wholeTable fill=T6:0.8
+headerRow fc=T0;fill=T7
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T6:0.6
+firstColumnStripe fill=T6:0.6
+#TableStyleDark9
+wholeTable fill=T4:0.8
+headerRow fc=T0;fill=T5
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T4:0.6
+firstColumnStripe fill=T4:0.6
+#TableStyleDark8
+wholeTable fill=T0:-0.15
+headerRow fc=T0;fill=T1
+totalRow b;fc=T1;bt=double:T1
+firstColumn b;fc=T1
+lastColumn b;fc=T1
+firstRowStripe fill=T0:-0.35
+firstColumnStripe fill=T0:-0.35
+#TableStyleDark7
+wholeTable fc=T0;fill=T9
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T9:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T9:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T9:-0.25;bl=medium:T0
+firstRowStripe fill=T9:-0.25
+firstColumnStripe fill=T9:-0.25
+#TableStyleDark6
+wholeTable fc=T0;fill=T8
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T8:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T8:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T8:-0.25;bl=medium:T0
+firstRowStripe fill=T8:-0.25
+firstColumnStripe fill=T8:-0.25
+#TableStyleDark5
+wholeTable fc=T0;fill=T7
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T7:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T7:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T7:-0.25;bl=medium:T0
+firstRowStripe fill=T7:-0.25
+firstColumnStripe fill=T7:-0.25
+#TableStyleDark4
+wholeTable fc=T0;fill=T6
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T6:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T6:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T6:-0.25;bl=medium:T0
+firstRowStripe fill=T6:-0.25
+firstColumnStripe fill=T6:-0.25
+#TableStyleDark3
+wholeTable fc=T0;fill=T5
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T5:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T5:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T5:-0.25;bl=medium:T0
+firstRowStripe fill=T5:-0.25
+firstColumnStripe fill=T5:-0.25
+#TableStyleDark2
+wholeTable fc=T0;fill=T4
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T4:-0.5;bt=medium:T0
+firstColumn b;fc=T0;fill=T4:-0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T4:-0.25;bl=medium:T0
+firstRowStripe fill=T4:-0.25
+firstColumnStripe fill=T4:-0.25
+#TableStyleDark1
+wholeTable fc=T0;fill=T1:0.45
+headerRow b;fc=T0;fill=T1;bb=medium:T0
+totalRow b;fc=T0;fill=T1:0.15;bt=medium:T0
+firstColumn b;fc=T0;fill=T1:0.25;br=medium:T0
+lastColumn b;fc=T0;fill=T1:0.25;bl=medium:T0
+firstRowStripe fill=T1:0.25
+firstColumnStripe fill=T1:0.25

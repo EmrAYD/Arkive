@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="300" viewBox="0 0 800 600">
+  <style>
+    .kutu { fill: #2a7ae2; stroke: navy; stroke-width: 6 }
+    #yildiz { fill: gold }
+    text.baslik { font-family: Arial, sans-serif; font-size: 40px; font-weight: bold; fill: #333 }
+  </style>
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff0000"/>
+      <stop offset="1" stop-color="#0000ff"/>
+    </linearGradient>
+    <radialGradient id="g2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" style="stop-color:white"/>
+      <stop offset="100%" style="stop-color:green;stop-opacity:1"/>
+    </radialGradient>
+    <clipPath id="kirp"><circle cx="650" cy="150" r="90"/></clipPath>
+    <symbol id="ok" viewBox="0 0 10 10"><path d="M0 5 L10 5 M6 1 L10 5 L6 9" stroke="black" stroke-width="1.5" fill="none"/></symbol>
+    <marker id="uc" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="crimson"/></marker>
+  </defs>
+  <rect x="20" y="20" width="200" height="140" rx="20" class="kutu"/>
+  <rect x="250" y="20" width="200" height="140" fill="url(#g1)"/>
+  <circle cx="560" cy="90" r="70" fill="url(#g2)" stroke="black" stroke-dasharray="10 5"/>
+  <g clip-path="url(#kirp)"><rect x="560" y="60" width="200" height="200" fill="orange"/><rect x="560" y="60" width="90" height="90" fill="purple"/></g>
+  <polygon id="yildiz" points="120,200 140,260 200,260 150,295 170,355 120,320 70,355 90,295 40,260 100,260" stroke="black" stroke-width="2" fill-rule="evenodd"/>
+  <path d="M250 220 C 300 180, 350 260, 400 220 S 500 180, 520 240" fill="none" stroke="teal" stroke-width="8" stroke-linecap="round"/>
+  <path d="M250 300 a 60 40 0 1 0 120 0 a 60 40 0 1 0 -120 0 z" fill="pink" stroke="black"/>
+  <path d="M420 300 l 50 -40 h 60 v 80 q -40 40 -80 0 t -30 -40 z" fill="#8c8" stroke="#060" stroke-width="3"/>
+  <g transform="translate(600 300) rotate(30) scale(1.5)"><rect x="-40" y="-20" width="80" height="40" fill="tomato" opacity="0.7"/></g>
+  <use xlink:href="#ok" x="20" y="400" width="100" height="100"/>
+  <line x1="150" y1="450" x2="350" y2="400" stroke="black" stroke-width="4" marker-end="url(#uc)"/>
+  <polyline points="380,500 420,420 460,500 500,420" fill="none" stroke="blue" stroke-width="5" stroke-linejoin="round"/>
+  <text x="400" y="580" text-anchor="middle" class="baslik">Merhaba <tspan fill="red">Dünya</tspan> ğüşİ</text>
+  <ellipse cx="680" cy="480" rx="90" ry="40" fill="rgba(0,128,255,0.5)" stroke="hsl(120,100%,25%)" stroke-width="3"/>
+  <image x="560" y="380" width="60" height="40" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DwHwyBNAMDAwMDAwAkBgf5Yz1EBwAAAABJRU5ErkJggg=="/>
+</svg>

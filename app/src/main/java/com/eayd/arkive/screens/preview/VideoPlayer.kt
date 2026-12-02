@@ -1,7 +1,6 @@
 package com.eayd.arkive.screens.preview
 
 import android.media.MediaPlayer
-import android.net.Uri
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -33,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,6 +46,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.eayd.arkive.data.FileDto
 import com.eayd.arkive.i18n.Txt
 import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+import androidx.core.net.toUri
 
 /** Video oynatıcı; dosyayı indirmeden akıştan oynatır. Denetimler bu ekranda çizilir. */
 @Composable
@@ -54,11 +56,11 @@ internal fun VideoPlayer(url: String, file: FileDto, onOpenExternally: () -> Uni
     var prepared by remember(url) { mutableStateOf(false) }
     var buffering by remember(url) { mutableStateOf(false) }
     var playing by remember(url) { mutableStateOf(false) }
-    var position by remember(url) { mutableStateOf(0) }
-    var duration by remember(url) { mutableStateOf(0) }
+    var position by remember(url) { mutableIntStateOf(0) }
+    var duration by remember(url) { mutableIntStateOf(0) }
     var dragging by remember(url) { mutableStateOf(false) }
     var controlsVisible by remember(url) { mutableStateOf(true) }
-    var interaction by remember(url) { mutableStateOf(0) }
+    var interaction by remember(url) { mutableIntStateOf(0) }
     val holder = remember(url) { arrayOfNulls<VideoView>(1) }
 
     DisposableEffect(url) {
@@ -69,7 +71,7 @@ internal fun VideoPlayer(url: String, file: FileDto, onOpenExternally: () -> Uni
 
     LaunchedEffect(controlsVisible, playing, dragging, interaction) {
         if (controlsVisible && playing && !dragging) {
-            delay(4000)
+            delay(4000.milliseconds)
             controlsVisible = false
         }
     }
@@ -110,7 +112,7 @@ internal fun VideoPlayer(url: String, file: FileDto, onOpenExternally: () -> Uni
                 }
                 video.setOnCompletionListener { playing = false; controlsVisible = true }
                 video.setOnErrorListener { _, _, _ -> failed = true; true }
-                video.setVideoURI(Uri.parse(url))
+                video.setVideoURI(url.toUri())
                 FrameLayout(ctx).apply {
                     addView(
                         video,
