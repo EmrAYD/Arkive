@@ -546,12 +546,12 @@ object AiSummarizer {
                     return@launch
                 }
                 val wanted = files.filter {
-                    it.status == "ready" && it.id !in _running.value && it.size in 1..AiPolicy.LOCAL_MAX_BYTES &&
+                    it.status == "ready" && it.id !in _running.value && it.size in 1..AiPolicy.PREFETCH_MAX_BYTES &&
                         AiPolicy.kindOf(it.mimeType, it.name) != null && InputCache.get(it.id, it.size) == null
                 }.sortedBy { it.hasSummary }.take(InputCache.MAX_PER_PASS)
                 for (f in wanted) {
                     try {
-                        downloadCopy(f, AiPolicy.LOCAL_MAX_BYTES)
+                        downloadCopy(f, AiPolicy.PREFETCH_MAX_BYTES)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: IOException) {

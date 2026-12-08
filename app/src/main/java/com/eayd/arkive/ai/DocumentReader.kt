@@ -97,7 +97,7 @@ object DocumentReader {
         }
         document.use { doc ->
             val pages = doc.numberOfPages
-            if (pages > AiPolicy.LOCAL_MAX_PAGES) return ReadDocument("", DocumentStats(words = 0, pages = pages, images = 0))
+            if (pages > AiPolicy.LOCAL_MAX_PDF_PAGES) return ReadDocument("", DocumentStats(words = 0, pages = pages, images = 0))
             val text = PDFTextStripper().getText(doc).trim()
             var images = 0
             for (page in doc.pages) {

@@ -18,12 +18,31 @@ class LocalSummaryPolicyTest {
     }
 
     @Test
-    fun `acilan belge sayfa gorsel ve metne gore denetlenir`() {
+    fun `acilan belge uzunluk gorsel ve metne gore denetlenir`() {
         assertNull(AiPolicy.localRejection(DocumentStats(words = 800, pages = 3, images = 1)))
-        assertEquals(LocalRejection.TooManyPages, AiPolicy.localRejection(DocumentStats(words = 9000, pages = 12, images = 0)))
-        assertEquals(LocalRejection.TooManyPages, AiPolicy.localRejection(DocumentStats(words = 6000, pages = null, images = 0)))
+        assertNull(AiPolicy.localRejection(DocumentStats(words = AiPolicy.LOCAL_MAX_WORDS, pages = null, images = 0)))
+        assertEquals(
+            LocalRejection.TooManyPages,
+            AiPolicy.localRejection(DocumentStats(words = AiPolicy.LOCAL_MAX_WORDS + 1, pages = null, images = 0)),
+        )
         assertEquals(LocalRejection.ImageHeavy, AiPolicy.localRejection(DocumentStats(words = 40, pages = 4, images = 6)))
         assertEquals(LocalRejection.NoText, AiPolicy.localRejection(DocumentStats(words = 0, pages = null, images = 0)))
+    }
+
+    @Test
+    fun `pdfte sinir sayfa degil kelime sayisidir`() {
+        assertNull(AiPolicy.localRejection(DocumentStats(words = 3000, pages = 60, images = 0)))
+        assertEquals(LocalRejection.TooManyPages, AiPolicy.localRejection(DocumentStats(words = 12_000, pages = 15, images = 0)))
+        val unread = DocumentStats(words = 0, pages = AiPolicy.LOCAL_MAX_PDF_PAGES + 1, images = 0)
+        assertEquals(LocalRejection.TooManyPages, AiPolicy.localRejection(unread))
+    }
+
+    @Test
+    fun `sinirlar`() {
+        assertEquals(10L * 1024 * 1024, AiPolicy.LOCAL_MAX_BYTES)
+        assertEquals(20, AiPolicy.LOCAL_MAX_PAGES)
+        assertTrue(AiPolicy.PREFETCH_MAX_BYTES < AiPolicy.LOCAL_MAX_BYTES)
+        assertTrue(LocalRejection.TooManyPages.message.contains("20"))
     }
 
     @Test

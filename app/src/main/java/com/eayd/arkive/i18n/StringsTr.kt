@@ -4,7 +4,7 @@ package com.eayd.arkive.i18n
 object TrStrings : Strings {
     override val ai: AiStrings = object : AiStrings {
         override val rejectTooBig: String = "Dosya yerelde özetlenemeyecek kadar büyük."
-        override val rejectTooManyPages: String = "Dosya yerelde özetlenemeyecek kadar uzun (en çok 10 sayfa)."
+        override fun rejectTooManyPages(pages: Any?): String = "Dosya yerelde özetlenemeyecek kadar uzun (en çok yaklaşık ${pages} sayfa)."
         override val rejectImageHeavy: String = "Dosya çok fazla görsel içeriyor."
         override val rejectNoText: String = "Dosyadan okunabilir metin çıkarılamadı."
         override val preparing: String = "Hazırlanıyor…"

@@ -26,7 +26,7 @@ interface Strings {
 /** Yapay zeka özetleme metinleri. */
 interface AiStrings {
     val rejectTooBig: String
-    val rejectTooManyPages: String
+    fun rejectTooManyPages(pages: Any?): String
     val rejectImageHeavy: String
     val rejectNoText: String
     val preparing: String

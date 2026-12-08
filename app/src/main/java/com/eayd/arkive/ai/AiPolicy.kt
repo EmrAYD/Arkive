@@ -20,7 +20,7 @@ enum class LocalRejection {
     val message: String
         get() = when (this) {
             TooBig -> Txt.ai.rejectTooBig
-            TooManyPages -> Txt.ai.rejectTooManyPages
+            TooManyPages -> Txt.ai.rejectTooManyPages(AiPolicy.LOCAL_MAX_PAGES)
             ImageHeavy -> Txt.ai.rejectImageHeavy
             NoText -> Txt.ai.rejectNoText
         }
@@ -71,17 +71,30 @@ enum class SummaryRoute {
 /** Yapay zeka özetlemesinin kuralları. Android'e bağlı değil, testlerle denenir. */
 object AiPolicy {
 
-    /** Telefonda özetlenebilecek en büyük dosya. */
-    const val LOCAL_MAX_BYTES: Long = 1L * 1024 * 1024
+    /**
+     * Telefonda özetlenebilecek en büyük dosya; ücretsiz plandaki dosya başına sınırla aynıdır. Özetin süresini dosyanın
+     * boyutu değil metninin uzunluğu belirler; resimli bir belge büyük olsa da kısa sürede özetlenir.
+     */
+    const val LOCAL_MAX_BYTES: Long = 10L * 1024 * 1024
 
-    /** Telefonda özetlenebilecek en uzun belge. */
-    const val LOCAL_MAX_PAGES: Int = 10
+    /**
+     * Telefonda özetlenebilecek en uzun belge (kelime). Belge 7.000 karakterlik bölümlere ayrılır ve süreyi bölüm sayısı
+     * belirler: orta sınıf bir telefonda (saniyede ~300 belirteç okuma, ~9 belirteç yazma) bu uzunluk yaklaşık 5
+     * dakikalık özete karşılık gelir, üst sınıf bir telefonda yaklaşık 2 dakikaya.
+     */
+    const val LOCAL_MAX_WORDS: Int = 10_000
 
-    /** Sayfa sayısı bilinmeyen belgede bir sayfanın kaç kelime sayıldığı. */
+    /** Sınır kullanıcıya sayfayla anlatılırken bir sayfanın kaç kelime sayıldığı. */
     const val WORDS_PER_PAGE: Int = 500
 
-    /** PDF'te gerçek sayfa sayısı, diğerlerinde kelimeden tahmin. */
-    fun pagesOf(stats: DocumentStats): Int = stats.pages ?: ((stats.words + WORDS_PER_PAGE - 1) / WORDS_PER_PAGE)
+    /** Kullanıcıya gösterilen sayfa sınırı. */
+    const val LOCAL_MAX_PAGES: Int = LOCAL_MAX_WORDS / WORDS_PER_PAGE
+
+    /** Bundan çok sayfalı PDF'in metni telefonda hiç çıkarılmaz; okuma uzun sürer ve bellek zorlanır. */
+    const val LOCAL_MAX_PDF_PAGES: Int = 100
+
+    /** İnternetsiz de açılabilsin diye listeden arka planda telefona alınan dosyaların en büyüğü. */
+    const val PREFETCH_MAX_BYTES: Long = 1L * 1024 * 1024
 
     /** Bundan az görseli olan PDF görsel ağırlıklı sayılmaz. */
     const val IMAGE_HEAVY_MIN_IMAGES: Int = 4
@@ -112,7 +125,7 @@ object AiPolicy {
 
     /** Açılan belge telefonda özetlenemiyorsa nedenini döner, uygunsa null. */
     fun localRejection(stats: DocumentStats): LocalRejection? = when {
-        pagesOf(stats) > LOCAL_MAX_PAGES -> LocalRejection.TooManyPages
+        stats.words > LOCAL_MAX_WORDS || (stats.pages ?: 0) > LOCAL_MAX_PDF_PAGES -> LocalRejection.TooManyPages
         isImageHeavy(stats) -> LocalRejection.ImageHeavy
         stats.words == 0 -> LocalRejection.NoText
         else -> null

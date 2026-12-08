@@ -4,7 +4,7 @@ package com.eayd.arkive.i18n
 object EnStrings : Strings {
     override val ai: AiStrings = object : AiStrings {
         override val rejectTooBig: String = "The file is too large to summarize on the phone."
-        override val rejectTooManyPages: String = "The file is too long to summarize on the phone (at most 10 pages)."
+        override fun rejectTooManyPages(pages: Any?): String = "The file is too long to summarize on the phone (at most about ${pages} pages)."
         override val rejectImageHeavy: String = "The file contains too many images."
         override val rejectNoText: String = "No readable text could be extracted from the file."
         override val preparing: String = "Preparing…"
