@@ -20,7 +20,11 @@ class DocumentLoaderTest {
     companion object {
         @BeforeClass
         @JvmStatic
-        fun fonts() = TestFonts.install()
+        fun prepare() {
+            TestFonts.install()
+            // Java 25'in XML okuyucusu 100 kattan derin yapıyı reddeder. Android kendi okuyucusunu kullanır, onda bu sınır yoktur.
+            System.setProperty("jdk.xml.maxElementDepth", "0")
+        }
     }
 
     private fun res(path: String): ByteArray = javaClass.getResourceAsStream(path)!!.use { it.readBytes() }
