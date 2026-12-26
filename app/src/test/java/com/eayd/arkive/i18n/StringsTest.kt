@@ -53,11 +53,11 @@ class StringsTest {
 
     @Test
     fun `ingilizcede sayiyla cogul eki`() {
-        assertEquals("1 item restored", EnStrings.trash.restored(1))
-        assertEquals("3 items restored", EnStrings.trash.restored(3))
-        assertEquals("0 items restored", EnStrings.trash.restored(0))
-        assertEquals("3 öğe geri yüklendi", TrStrings.trash.restored(3))
-        assertEquals("Trash retention period saved as 1 day", EnStrings.profile.retentionSaved(1))
+        assertEquals("1 item restored.", EnStrings.trash.restored(1))
+        assertEquals("3 items restored.", EnStrings.trash.restored(3))
+        assertEquals("0 items restored.", EnStrings.trash.restored(0))
+        assertEquals("3 öğe geri yüklendi.", TrStrings.trash.restored(3))
+        assertEquals("Trash retention period saved as 1 day.", EnStrings.profile.retentionSaved(1))
     }
 
     @Test

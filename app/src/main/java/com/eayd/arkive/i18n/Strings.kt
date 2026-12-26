@@ -20,7 +20,9 @@ interface Strings {
     val localAi: LocalAiStrings
     val aiMode: AiModeStrings
     val search: SearchStrings
+    val assistant: AssistantStrings
     val speech: SpeechStrings
+    val bench: BenchStrings
 }
 
 /** Yapay zeka özetleme metinleri. */
@@ -29,6 +31,7 @@ interface AiStrings {
     fun rejectTooManyPages(pages: Any?): String
     val rejectImageHeavy: String
     val rejectNoText: String
+    val rejectAudio: String
     val preparing: String
     fun stopped(name: Any?): String
     val notUploadedYet: String
@@ -44,6 +47,7 @@ interface AiStrings {
     fun uploadedToServer(fileName: Any?): String
     fun saveFailed(fileName: Any?, message: Any?): String
     val summarizingOnServer: String
+    val transcribingOnServer: String
     fun serverUnreachableStillRunning(name: Any?): String
     val connectionLostStillRunning: String
     fun serverJobFailed(fileName: Any?): String
@@ -65,6 +69,7 @@ interface AiStrings {
     val confirmOnPhone: String
     val confirmPhoneThenCloud: String
     val confirmInCloud: String
+    val confirmAudio: String
     val summarize: String
     val showSummary: String
     val passwordTitle: String
@@ -264,10 +269,21 @@ interface ErrorsStrings {
 
 /** Klasör ve dosya listeleri, yükleme ve taşıma. */
 interface BrowserStrings {
-    val parentFolder: String
-    val noSubfolders: String
-    val alreadyHere: String
-    val moveHere: String
+    // Klasör seçme penceresi
+    fun moveQuestion(what: Any?): String
+    fun uploadQuestion(what: Any?): String
+    val pickFolderHint: String
+    val noOtherFolder: String
+    val currentPlace: String
+    fun willMoveTo(folder: Any?): String
+    val willMoveToHome: String
+    fun willUploadTo(folder: Any?): String
+    val willUploadToHome: String
+    val subfoldersFailed: String
+    fun showSubfolders(folder: Any?): String
+    fun hideSubfolders(folder: Any?): String
+    fun newFolderIn(folder: Any?): String
+    val newFolderInHome: String
     val sortNameAsc: String
     val sortNameDesc: String
     val sortNewest: String
@@ -316,6 +332,11 @@ interface BrowserStrings {
     val closeSelection: String
     fun selectedCount(count: Any?): String
     val selectAll: String
+
+    /** "Paylaş > Arkive" ile gelen dosyaların hedef klasörünü sorduran pencerenin başlığı. */
+    val shareTitle: String
+    fun sharedFiles(count: Any?): String
+    val upload: String
 }
 
 /** Giriş ve kayıt. */
@@ -612,6 +633,38 @@ interface SearchStrings {
     val contentNote: String
 }
 
+/** Asistan (sohbet) ekranı. Cevap cümleleri [com.eayd.arkive.assistant.AssistantReplies]'dadır. */
+interface AssistantStrings {
+    val title: String
+    val subtitle: String
+    /** Ana ekrandaki sağ alt düğmenin açıklaması. */
+    val open: String
+    val inputHint: String
+    val send: String
+    val clear: String
+    val welcome: String
+    val greeting: String
+    val thanks: String
+    val help: String
+    val thinking: String
+    val retry: String
+    fun showMore(count: Any?): String
+    val hasSummary: String
+    /** Görsel arama sürerken (model adayları doğrularken yarım dakikayı bulabilir). */
+    val visualThinking: String
+    /** Eşleşen görsel parça: resmin kendisi, PDF sayfası, belgedeki resim, video karesi. */
+    val matchImage: String
+    fun matchPage(page: Any?): String
+    fun matchEmbedded(index: Any?): String
+    fun matchFrame(time: Any?): String
+    /** Gemma 4 görsele bakıp onayladı. */
+    val verified: String
+    fun pendingNote(count: Any?): String
+    val visualFailed: String
+    /** Giriş kutusunun üstündeki öneriler; asistanın anladığı sorular. */
+    val suggestions: List<String>
+}
+
 /** Özetin seslendirilmesi. */
 interface SpeechStrings {
     val listen: String
@@ -626,4 +679,71 @@ interface SpeechStrings {
     val english: String
     val channelName: String
     fun notificationText(speed: Any?): String
+
+    // Okuma sesi seçimi (Profil)
+    val voiceTitle: String
+    val voiceHint: String
+    val voiceNatural: String
+    val voiceNaturalDetail: String
+    val voiceNaturalMissing: String
+    val voicePhone: String
+    val voicePhoneHeader: String
+    val voiceAuto: String
+    val voiceAutoDetail: String
+    fun voiceName(number: Any?): String
+    val qualityVeryHigh: String
+    val qualityHigh: String
+    val qualityNormal: String
+    val qualityLow: String
+    val voiceLoading: String
+    val stop: String
+}
+
+/** Model ölçümü ekranı (veri setiyle model karşılaştırması). */
+interface BenchStrings {
+    val title: String
+    val rowSubtitle: String
+    fun folder(path: Any?): String
+    val noFolder: String
+    val models: String
+    val noModels: String
+    fun documents(count: Any?): String
+    val noDocuments: String
+    val backend: String
+    val backendApp: String
+    val backendCpu: String
+    val backendGpu: String
+    val repeats: String
+    val freshEngine: String
+    val fastDecoding: String
+    val fastDecodingHint: String
+    val start: String
+    val stop: String
+    val close: String
+    val refresh: String
+    val keepOpen: String
+    fun resultsHint(path: Any?): String
+    val chargingWarning: String
+    val busy: String
+    fun progressModel(index: Any?, count: Any?, name: Any?): String
+    fun progressDocument(id: Any?, run: Any?, repeats: Any?): String
+    fun progressCount(done: Any?, total: Any?): String
+    fun elapsed(time: Any?): String
+    fun remaining(time: Any?): String
+    fun last(text: Any?): String
+    val loadingModel: String
+    val reading: String
+    fun step(done: Any?, total: Any?): String
+    fun cooling(temp: Any?): String
+    fun lastDone(seconds: Any?, speed: Any?): String
+    fun lastFailed(message: Any?): String
+    fun finished(count: Any?, path: Any?): String
+    fun nothingToDo(path: Any?): String
+    fun stopped(count: Any?): String
+    fun failed(message: Any?): String
+    fun engineFailed(backend: Any?, message: Any?): String
+    fun readFailed(message: Any?): String
+    val emptySummary: String
+    val appClosed: String
+    val chargingNote: String
 }
