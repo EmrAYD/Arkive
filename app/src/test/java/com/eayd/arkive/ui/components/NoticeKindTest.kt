@@ -26,7 +26,7 @@ class NoticeKindTest {
     @Test
     fun `yapilamayan islemler hatadir`() = check(
         NoticeKind.Error,
-        "Sunucuya ulaşılamadı. Backend çalışıyor mu?",
+        "Sunucuya ulaşılamadı. Bağlantınızı kontrol edip biraz sonra tekrar deneyin.",
         "Sunucu hatası, biraz sonra tekrar deneyin.",
         "İstenen kayıt bulunamadı.",
         "Girilen bilgi geçersiz.",
@@ -37,7 +37,7 @@ class NoticeKindTest {
         "Bildirim ayarları açılamadı.",
         "“a.docx” özetlenemedi: Dosya okunamadı (bozuk olabilir).",
         "“a.docx” özeti sunucuya kaydedilemedi.",
-        "İstek başarısız oldu (418).",
+        "İşlem yapılamadı (hata 418).",
         "Bu işlem bir çakışma nedeniyle yapılamadı.",
         "Dosya İndirilenler klasörüne yazılamadı.",
         "Yükleme başarısız oldu.",
@@ -66,6 +66,6 @@ class NoticeKindTest {
 
     @Test
     fun `buyuk I harfiyle baslayan mesajlar da dogru taninir`() {
-        assertEquals(NoticeKind.Error, NoticeKind.classify("İstek başarısız oldu (500)."))
+        assertEquals(NoticeKind.Error, NoticeKind.classify("İşlem yapılamadı (hata 500)."))
     }
 }

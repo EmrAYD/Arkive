@@ -6,6 +6,7 @@ import com.eayd.arkive.ai.StoredSummary
 import com.eayd.arkive.ai.SummaryStore
 import com.eayd.arkive.data.ApiClient
 import com.eayd.arkive.data.ListCache
+import com.eayd.arkive.data.ServerStatus
 import com.eayd.arkive.data.SummaryItemDto
 import com.eayd.arkive.utils.toApiErrorMessage
 import java.io.IOException
@@ -39,6 +40,15 @@ class AiSummariesViewModel : ViewModel() {
 
     private var job: Job? = null
 
+    init {
+        viewModelScope.launch {
+            ServerStatus.back.collect {
+                val current = _state.value
+                if (current.offline || current.errorMessage != null) fetch(refresh = false)
+            }
+        }
+    }
+
     /** Listeyi yükler; liste zaten ekrandaysa yükleme çarkı çıkmaz. */
     fun load() = fetch(refresh = false)
 
@@ -60,6 +70,7 @@ class AiSummariesViewModel : ViewModel() {
         _state.update { it.copy(isLoading = it.items.isEmpty() && !refresh, refreshing = refresh, errorMessage = null) }
         job = viewModelScope.launch {
             try {
+                if (!refresh) showPhoneCopyWhileLoading()
                 val items = ApiClient.api.getSummaries()
                 withContext(Dispatchers.IO) { keepOnPhone(items) }
                 _state.update {
@@ -78,6 +89,17 @@ class AiSummariesViewModel : ViewModel() {
                 }
             }
         }
+    }
+
+    /**
+     * Sunucuyu beklerken telefondaki son listeyi gösterir; böylece sayfa sunucuyu beklemeden açılır. Sunucuya
+     * ulaşılamadığı biliniyorsa liste baştan çevrimdışı işaretlenir. Sunucunun cevabı gelince liste onunla değişir.
+     */
+    private suspend fun showPhoneCopyWhileLoading() {
+        if (_state.value.items.isNotEmpty()) return
+        val cached = withContext(Dispatchers.IO) { fromPhone() } ?: return
+        if (cached.isEmpty()) return
+        _state.update { it.copy(items = cached, isLoading = false, offline = ServerStatus.isUnreachable) }
     }
 
     /** Özetleri ve kaynak dosyaları telefona yazar. */

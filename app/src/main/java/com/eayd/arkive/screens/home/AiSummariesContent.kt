@@ -32,12 +32,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eayd.arkive.ai.AiSummarizer
 import com.eayd.arkive.data.SummaryItemDto
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.ui.components.AiIcons
-import com.eayd.arkive.ui.components.CenteredHint
+import com.eayd.arkive.ui.components.EmptyState
 import com.eayd.arkive.ui.components.ErrorRetry
 import com.eayd.arkive.ui.components.ItemRow
 import com.eayd.arkive.ui.components.ListSkeleton
@@ -61,6 +62,8 @@ fun AiSummariesContent(
     viewModel: AiSummariesViewModel,
     onOpenFile: (fileId: String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Listenin ve bildirimlerin altına bırakılacak ek boşluk (ör. sağ alttaki düğme için). */
+    bottomInset: Dp = 0.dp,
 ) {
     val state by viewModel.state.collectAsState()
     val notices = rememberNoticeHostState()
@@ -97,10 +100,10 @@ fun AiSummariesContent(
 
                     error != null -> PullableCenter { ErrorRetry(error, onRetry = { viewModel.load() }) }
 
-                    state.items.isEmpty() -> PullableCenter { CenteredHint(text = Txt.browser.emptyAiResults) }
+                    state.items.isEmpty() -> PullableCenter { EmptyState(icon = AiIcons.Outlined, text = Txt.browser.emptyAiResults) }
 
                     else -> LazyColumn(
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + bottomInset),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxSize(),
                     ) {
@@ -127,7 +130,7 @@ fun AiSummariesContent(
                 }
             }
 
-            NoticeHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
+            NoticeHost(notices, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp + bottomInset))
         }
     }
 }

@@ -22,6 +22,7 @@ import com.eayd.arkive.ai.AiSummarizer
 import com.eayd.arkive.ai.AppVisibility
 import com.eayd.arkive.ai.SummaryOpenRequest
 import com.eayd.arkive.data.AppSettings
+import com.eayd.arkive.data.SharedFiles
 import com.eayd.arkive.data.ThemeMode
 import com.eayd.arkive.i18n.AppLanguage
 import com.eayd.arkive.navigation.ArkiveNavHost
@@ -54,11 +55,12 @@ class MainActivity : ComponentActivity() {
         applyOverrideConfiguration(override)
     }
 
-    /** Uygulama açıkken bildirime dokunulunca çağrılır. */
+    /** Uygulama açıkken bildirime dokunulunca ya da başka uygulamadan dosya paylaşılınca çağrılır. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         openSummaryFrom(intent)
+        SharedFiles.offer(intent)
     }
 
     /** Intent bir özet bildiriminden geldiyse özeti açma isteğini kaydeder. */
@@ -85,7 +87,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppSettings.init(this)
-        if (savedInstanceState == null) openSummaryFrom(intent)
+        if (savedInstanceState == null) {
+            openSummaryFrom(intent)
+            SharedFiles.offer(intent)
+        }
         enableEdgeToEdge()
         setContent {
             val themeMode by AppSettings.themeMode.collectAsState()

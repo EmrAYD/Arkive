@@ -71,6 +71,7 @@ object ApiClient {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor(AuthInterceptor())
+        .addInterceptor(ServerStatusInterceptor())
         .authenticator(TokenRefreshAuthenticator())
         .build()
 

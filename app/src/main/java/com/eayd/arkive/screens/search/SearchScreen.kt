@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -53,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eayd.arkive.data.SearchHitDto
 import com.eayd.arkive.i18n.Txt
-import com.eayd.arkive.ui.components.CenteredHint
+import com.eayd.arkive.ui.components.EmptyState
 import com.eayd.arkive.ui.components.ErrorRetry
 import com.eayd.arkive.ui.components.FileGlyph
 import com.eayd.arkive.ui.components.FolderGlyph
@@ -139,14 +142,14 @@ fun SearchScreen(
         val error = state.errorMessage
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
-                !SearchText.canSearch(state.query) -> TopHint(Txt.search.prompt)
+                !SearchText.canSearch(state.query) -> TopHint(Icons.Outlined.Search, Txt.search.prompt)
 
                 error != null -> ErrorRetry(error, onRetry = viewModel::searchNow, modifier = Modifier.align(Alignment.TopCenter))
 
                 state.results.isEmpty() && state.loading -> ListSkeleton(Modifier.fillMaxSize(), rows = 6)
 
                 state.results.isEmpty() -> Column(Modifier.fillMaxWidth()) {
-                    TopHint(Txt.search.noResults(state.searched))
+                    TopHint(Icons.Outlined.SearchOff, Txt.search.noResults(state.searched))
                     if (state.mode != SearchMode.Name) NoteText(Txt.search.contentNote)
                 }
 
@@ -246,10 +249,10 @@ private fun marked(text: String, marks: List<IntRange>, style: SpanStyle): Annot
     }
 }
 
-/** Listenin üstünde, ortalanmış bilgi metni. */
+/** Listenin üstünde, ortalanmış simge ve bilgi metni. */
 @Composable
-private fun TopHint(text: String) {
-    CenteredHint(text, Modifier.fillMaxWidth())
+private fun TopHint(icon: ImageVector, text: String) {
+    EmptyState(icon, text, Modifier.fillMaxWidth())
 }
 
 /** Küçük, soluk not. */

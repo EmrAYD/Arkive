@@ -14,6 +14,7 @@ import com.eayd.arkive.data.FileUploader
 import com.eayd.arkive.data.FolderDto
 import com.eayd.arkive.data.FolderLocations
 import com.eayd.arkive.data.ListCache
+import com.eayd.arkive.data.ServerStatus
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.utils.toApiErrorMessage
 import java.io.IOException
@@ -123,6 +124,16 @@ class BrowserViewModel(
 
     init {
         fetch(showSpinner = true)
+        viewModelScope.launch { ServerStatus.back.collect { onServerBack() } }
+    }
+
+    /** Sunucu geri geldi: hata ya da telefondaki liste gösteriliyorsa liste yenilenir. */
+    private fun onServerBack() {
+        val current = _state.value
+        when {
+            current.errorMessage != null -> load()
+            current.offline -> reloadQuietly()
+        }
     }
 
     private var skipNextShowRefresh = true
@@ -225,9 +236,33 @@ class BrowserViewModel(
         if (showSpinner) edit { it.copy(isLoading = true, errorMessage = null) }
         launchCatching(
             onError = { message ->
-                edit { if (showSpinner) it.copy(isLoading = false, errorMessage = message) else it.copy(notice = message) }
+                edit {
+                    val empty = it.folders.isEmpty() && it.files.isEmpty()
+                    if (showSpinner && empty) it.copy(isLoading = false, errorMessage = message)
+                    else it.copy(isLoading = false, notice = message)
+                }
             },
-        ) { reload() }
+        ) {
+            if (showSpinner) showPhoneCopyWhileLoading()
+            reload()
+        }
+    }
+
+    /**
+     * Sunucuyu beklerken telefondaki son listeyi gösterir; böylece ekran sunucuyu beklemeden açılır. Sunucuya
+     * ulaşılamadığı biliniyorsa liste baştan çevrimdışı işaretlenir; telefonda liste yoksa hata hemen gösterilir.
+     * Sunucunun cevabı gelince liste onunla değişir.
+     */
+    private suspend fun showPhoneCopyWhileLoading() {
+        val current = _state.value
+        if (current.folders.isNotEmpty() || current.files.isNotEmpty()) return
+        val cached = withContext(Dispatchers.IO) { ListCache.load(cacheKey) }
+        if (!_state.value.isLoading) return
+        if (cached != null) {
+            apply(cached, offline = ServerStatus.isUnreachable)
+        } else if (ServerStatus.isUnreachable) {
+            edit { it.copy(isLoading = false, errorMessage = Txt.errors.serverUnreachable) }
+        }
     }
 
     /** Aşağı çekerek yenileme; zaten yenileniyorsa ikinci istek başlatılmaz. */

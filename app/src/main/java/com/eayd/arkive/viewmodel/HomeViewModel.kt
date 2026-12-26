@@ -1,14 +1,18 @@
 package com.eayd.arkive.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.eayd.arkive.data.ApiClient
 import com.eayd.arkive.data.MeResponse
 import com.eayd.arkive.data.PlanStatus
+import com.eayd.arkive.data.ServerStatus
+import com.eayd.arkive.i18n.Txt
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** Kullanıcının planı ve depolama durumu. */
 data class StorageInfo(
@@ -49,9 +53,14 @@ class HomeViewModel : ViewModel() {
 
     init {
         refresh()
+        viewModelScope.launch { ServerStatus.back.collect { if (_state.value.error != null) refresh() } }
     }
 
     fun refresh() {
+        if (ServerStatus.isUnreachable && _state.value.storage == null) {
+            // Sunucuya ulaşılamadığı biliniyor: menüde yükleniyor görünmesin; istek yine de denenir.
+            _state.update { it.copy(isLoading = false, error = Txt.errors.serverUnreachable) }
+        }
         launchCatching(
             onError = { message -> _state.update { it.copy(isLoading = false, error = message) } },
         ) {

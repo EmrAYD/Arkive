@@ -17,6 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -31,17 +34,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.eayd.arkive.ai.AiSummarizer
 import com.eayd.arkive.ai.InputCache
 import com.eayd.arkive.ai.SummaryDone
 import com.eayd.arkive.ai.SummaryStore
 import com.eayd.arkive.data.FileDto
+import com.eayd.arkive.data.FolderChanges
 import com.eayd.arkive.data.FolderDto
+import com.eayd.arkive.data.SharedFiles
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.ui.components.AiIcons
-import com.eayd.arkive.ui.components.CenteredHint
+import com.eayd.arkive.ui.components.EmptyState
 import com.eayd.arkive.ui.components.ErrorRetry
 import com.eayd.arkive.ui.components.LeaveEffect
 import com.eayd.arkive.ui.components.ListSkeleton
@@ -75,6 +82,8 @@ fun BrowserContent(
     modifier: Modifier = Modifier,
     /** false ise sayfa görünmüyor; seçim modu kapatılır. */
     active: Boolean = true,
+    /** Listenin ve bildirimlerin altına bırakılacak ek boşluk (ör. sağ alttaki düğme için). */
+    bottomInset: Dp = 0.dp,
 ) {
     val state by viewModel.state.collectAsState()
     val selection = state.selection
@@ -92,10 +101,19 @@ fun BrowserContent(
     LaunchedEffect(viewModel) { AiSummarizer.done.collect { finished.add(it) } }
     LaunchedEffect(viewModel) { AiSummarizer.completed.collect { viewModel.reloadQuietly() } }
     LaunchedEffect(viewModel) { AiSummarizer.flushPending() }
+    LaunchedEffect(viewModel) { FolderChanges.created.collect { viewModel.reloadQuietly() } }
     LaunchedEffect(state.files, state.offline) { if (!state.offline) AiSummarizer.prefetch(state.files) }
     val offlineNow by rememberUpdatedState(state.offline)
     LaunchedEffect(viewModel) { AiSummarizer.networkBack.collect { if (offlineNow) viewModel.reloadQuietly() } }
     NoticeEffect(state.notice, notices, viewModel::clearNotice)
+
+    // "Paylaş > Arkive" ile bu klasöre gönderilen dosyalar yükleme sırasına eklenir.
+    val shareRequest by SharedFiles.request.collectAsState()
+    LaunchedEffect(shareRequest, state.canUpload) {
+        val request = shareRequest ?: return@LaunchedEffect
+        if (viewModel.favoritesOnly || request.folderId != viewModel.parentId || !state.canUpload) return@LaunchedEffect
+        SharedFiles.consume(request)?.let { viewModel.uploadFiles(context.applicationContext.contentResolver, it) }
+    }
 
     BackHandler(enabled = selection.active, onBack = viewModel::clearSelection)
 
@@ -163,10 +181,12 @@ fun BrowserContent(
                 error != null -> PullableCenter { ErrorRetry(error, viewModel::load) }
 
                 nothingToShow -> PullableCenter {
-                    CenteredHint(text = emptyText(state, viewModel.favoritesOnly))
+                    EmptyState(icon = emptyIcon(viewModel.favoritesOnly), text = emptyText(state, viewModel.favoritesOnly))
                 }
 
-                nothingVisible -> PullableCenter { CenteredHint(text = Txt.browser.noCategoryMatch) }
+                nothingVisible -> PullableCenter {
+                    EmptyState(icon = Icons.Outlined.FilterList, text = Txt.browser.noCategoryMatch)
+                }
 
                 else -> BrowserList(
                     state = state,
@@ -178,6 +198,7 @@ fun BrowserContent(
                     onDownload = { file ->
                         startDownload(file.id, file.name, file.mimeType)
                     },
+                    bottomInset = bottomInset,
                 )
             }
             }
@@ -185,7 +206,7 @@ fun BrowserContent(
             AutoScrollWhileDragging(dragState, listState)
             DragGhost(dragState)
 
-            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp)) {
+            Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp + bottomInset)) {
                 NoticeHost(notices)
                 SummaryDoneBanner(
                     done = finished.firstOrNull(),
@@ -211,6 +232,9 @@ private fun PullableCenter(content: @Composable () -> Unit) {
     }
 }
 
+private fun emptyIcon(favoritesOnly: Boolean): ImageVector =
+    if (favoritesOnly) Icons.Outlined.StarBorder else Icons.Outlined.FolderOpen
+
 private fun emptyText(state: BrowserUiState, favoritesOnly: Boolean): String = when {
     favoritesOnly -> Txt.browser.emptyFavorites
     state.canUpload -> Txt.browser.emptyHome
@@ -231,6 +255,7 @@ private fun BrowserList(
     onOpenFolder: (FolderDto) -> Unit,
     onOpenFile: (FileDto) -> Unit,
     onDownload: (FileDto) -> Unit,
+    bottomInset: Dp,
 ) {
     val selection = state.selection
     val summarizing by AiSummarizer.running.collectAsState()
@@ -245,7 +270,7 @@ private fun BrowserList(
     val swipeEnabled = !selection.active && dragState.dragged == null
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(state.uploads, key = { "upload-${it.id}" }) { upload ->

@@ -2,9 +2,11 @@ package com.eayd.arkive.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.eayd.arkive.data.ApiClient
+import com.eayd.arkive.data.ServerStatus
 import com.eayd.arkive.data.TrashFileDto
 import com.eayd.arkive.data.TrashFolderDto
 import com.eayd.arkive.data.TrashIdsRequest
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 data class TrashUiState(
     val isLoading: Boolean = true,
@@ -53,6 +56,9 @@ class TrashViewModel(private val folderId: String? = null) : ViewModel() {
 
     init {
         fetch(showSpinner = true)
+        viewModelScope.launch {
+            ServerStatus.back.collect { if (_state.value.errorMessage != null) load() }
+        }
     }
 
     fun load() = fetch(showSpinner = true)
@@ -96,7 +102,11 @@ class TrashViewModel(private val folderId: String? = null) : ViewModel() {
     }
 
     private fun fetch(showSpinner: Boolean) {
-        if (showSpinner) _state.update { it.copy(isLoading = true, errorMessage = null) }
+        if (showSpinner) {
+            // Sunucuya ulaşılamadığı biliniyorsa hata beklenmeden gösterilir; istek yine de denenir.
+            val known = if (ServerStatus.isUnreachable && _state.value.itemCount == 0) Txt.errors.serverUnreachable else null
+            _state.update { it.copy(isLoading = known == null, errorMessage = known) }
+        }
         launchCatching(
             onError = { message ->
                 _state.update {

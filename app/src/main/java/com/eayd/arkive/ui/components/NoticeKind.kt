@@ -34,9 +34,12 @@ enum class NoticeKind {
                 "restored|switched",
         )
 
+        /** Tırnak içindeki dosya ve klasör adları; türe bakılırken çıkarılır ("not.pdf" uyarı sayılmasın). */
+        private val quotedName = Regex("“[^”]*”")
+
         /** Bildirim metninden türünü çıkarır. */
         fun classify(text: String): NoticeKind {
-            val t = text.lowercase(Lang.locale)
+            val t = text.replace(quotedName, "").lowercase(Lang.locale)
             return when {
                 errorPattern.containsMatchIn(t) -> Error
                 warningPattern.containsMatchIn(t) -> Warning
