@@ -33,6 +33,22 @@ class LocalModelPolicyTest {
     }
 
     @Test
+    fun `yeni model gelince eski dosya ve onbellegi silinir`() {
+        val current = "gemma-4-E2B-it-20261214.litertlm"
+        assertTrue(LocalModelPolicy.isOldModel("gemma-4-E2B-it.litertlm", current))
+        assertTrue(LocalModelPolicy.isOldModel("gemma-4-E2B-it.litertlm.part", current))
+        assertFalse(LocalModelPolicy.isOldModel(current, current))
+        assertFalse(LocalModelPolicy.isOldModel("$current.part", current))
+        assertFalse(LocalModelPolicy.isOldModel("notlar.txt", current))
+
+        assertTrue(LocalModelPolicy.isOldCache("gemma-4-E2B-it.litertlm_1797_2588147712.xnnpack_cache", current))
+        assertFalse(LocalModelPolicy.isOldCache("${current}_1798_2481831936.xnnpack_cache", current))
+        assertFalse(LocalModelPolicy.isOldCache("rapor.pdf", current))
+        // Ölçüm için telefona konan başka modellerin önbelleğine dokunulmaz.
+        assertFalse(LocalModelPolicy.isOldCache("Qwen3.5-2B_int8.litertlm_17_19.xnnpack_cache", current))
+    }
+
+    @Test
     fun `indirme yuzdesi`() {
         assertEquals(50, LocalModelState.Downloading(50, 100).percent)
         assertEquals(100, LocalModelState.Downloading(150, 100).percent)

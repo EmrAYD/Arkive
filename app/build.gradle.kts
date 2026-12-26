@@ -99,6 +99,9 @@ dependencies {
 
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
-    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+
+    // Telefonda çalışan doğal Türkçe ses (EMA Lightning, ONNX dosyaları assets/ema içinde)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
 }

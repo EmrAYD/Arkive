@@ -35,19 +35,24 @@ object LocalModel {
     /** Kullanıcıya gösterilen ad. */
     const val DISPLAY_NAME = "Gemma 4 E2B"
 
-    private const val FILE_NAME = "gemma-4-E2B-it.litertlm"
+    /**
+     * Telefondaki dosyanın adı. Google'ın 14 Aralık 2026'da yenilediği dosyadır; öncekinden ayırt edilsin diye adında
+     * tarih var. Önceki dosyada, telefonun GPU'sunda 2.048 belirteçten uzun metinlerde kopyalanan sayılar bozuluyordu.
+     */
+    private const val FILE_NAME = "gemma-4-E2B-it-20261214.litertlm"
 
     /**
-     * Modelin adresi; hep aynı dosya insin diye belirli bir sürüme bağlı.
+     * Modelin adresi; hep aynı dosya insin diye belirli bir sürüme bağlı. LiteRT-LM'in eski sürümleri bu dosyayı
+     * açamaz; dosya ve `litertlm-android` sürümü birlikte değiştirilmeli.
      *
-     * SHA-256: 181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c
+     * SHA-256: 3bbd6af6e175fec302cf1a0ebbbf13a0dd15a446215e20abec980042d9f27415
      */
     private const val URL =
         "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/" +
-            "2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it.litertlm"
+            "c6a1202a829ddd234650c1adaebfa7215c935c8b/gemma-4-E2B-it.litertlm"
 
     /** Dosyanın boyutu; indirmenin tamamlandığı buna bakılarak anlaşılır. */
-    const val SIZE_BYTES: Long = 2_588_147_712L
+    const val SIZE_BYTES: Long = 2_481_831_936L
 
     private const val DIR = "models"
     private const val PREFS = "local_model"
@@ -79,6 +84,7 @@ object LocalModel {
 
     @Synchronized
     fun refresh() {
+        if (file() != null) deleteOldModels()
         _state.value = when {
             !isDeviceSupported() -> LocalModelState.Unsupported
             file() != null -> LocalModelState.Ready
@@ -103,12 +109,11 @@ object LocalModel {
             LocalModelState.NotDownloaded -> Unit
         }
         val dir = dir() ?: return Txt.localAi.noStorage
-        val free = try {
-            StatFs(dir.path).availableBytes
-        } catch (e: Exception) {
-            0L
+        if (!LocalModelPolicy.hasRoom(freeBytes(dir), SIZE_BYTES)) {
+            // Yer yoksa önceki model dosyası beklenmeden silinir.
+            deleteOldModels()
+            if (!LocalModelPolicy.hasRoom(freeBytes(dir), SIZE_BYTES)) return Txt.localAi.noSpace(sizeText)
         }
-        if (!LocalModelPolicy.hasRoom(free, SIZE_BYTES)) return Txt.localAi.noSpace(sizeText)
         partFile()?.delete()
         val request = DownloadManager.Request(Uri.parse(URL))
             .setTitle(Txt.localAi.downloadTitle)
@@ -144,7 +149,23 @@ object LocalModel {
         LocalSummarizer.release()
         modelFile()?.delete()
         partFile()?.delete()
+        deleteOldModels()
         refresh()
+    }
+
+    /** Önceki model dosyalarını ve onlardan kalan önbelleği siler. */
+    private fun deleteOldModels() {
+        val old = dir()?.listFiles().orEmpty().filter { it.isFile && LocalModelPolicy.isOldModel(it.name, FILE_NAME) }
+        for (file in old) runCatching { file.delete() }
+        context.cacheDir?.listFiles().orEmpty()
+            .filter { it.isFile && LocalModelPolicy.isOldCache(it.name, FILE_NAME) }
+            .forEach { runCatching { it.delete() } }
+    }
+
+    private fun freeBytes(dir: File): Long = try {
+        StatFs(dir.path).availableBytes
+    } catch (e: Exception) {
+        0L
     }
 
     /** Modelin boyutu, okunur halde. */
@@ -230,6 +251,7 @@ object LocalModel {
             part.renameTo(target)
         runCatching { manager().remove(id) }
         if (ok) {
+            deleteOldModels()
             _state.value = LocalModelState.Ready
             _messages.tryEmit(Txt.localAi.downloaded)
         } else {

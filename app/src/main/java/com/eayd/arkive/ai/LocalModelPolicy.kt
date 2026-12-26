@@ -44,4 +44,15 @@ object LocalModelPolicy {
 
     /** İnen dosya eksiksiz mi. */
     fun isComplete(fileBytes: Long, modelBytes: Long): Boolean = fileBytes == modelBytes
+
+    /** Model klasöründeki [name], şimdiki modelin ([current]) dışında kalan eski bir model dosyası mı. */
+    fun isOldModel(name: String, current: String): Boolean =
+        (name.endsWith(MODEL_SUFFIX) || name.endsWith("$MODEL_SUFFIX.part")) && !name.startsWith(current)
+
+    /** Önbellekteki [name], eski bir modelden mi kalmış; önbellek dosyaları model dosyasının adıyla başlar. */
+    fun isOldCache(name: String, current: String): Boolean =
+        name.startsWith(MODEL_PREFIX) && name.contains(MODEL_SUFFIX) && !name.startsWith(current)
+
+    private const val MODEL_PREFIX = "gemma-4-E2B"
+    private const val MODEL_SUFFIX = ".litertlm"
 }
