@@ -169,3 +169,42 @@ data class SearchHitDto(
     val snippet: String? = null,
     @SerializedName("snippet_ranges") val snippetRanges: List<List<Int>> = emptyList(),
 )
+
+/** Asistanın bulduğu dosya; [path] bulunduğu klasörün yolu (kökten, en üstteki dosyada boş). */
+data class AssistantFileDto(
+    val file: FileDto,
+    val path: List<String> = emptyList(),
+)
+
+/**
+ * Dosyanın sorguya en benzer görsel parçası. [kind]: image (resmin kendisi), page (PDF sayfası, [position] sayfa no),
+ * embedded (belgedeki resim, [position] sıra), frame (video ya da hareketli resim karesi, [position] saniye).
+ * [verified] true ise Gemma görsele bakıp onayladı; null ise bakılmadı.
+ */
+data class VisualMatchDto(
+    val kind: String,
+    val position: Int?,
+    val score: Double,
+    val verified: Boolean?,
+)
+
+data class AssistantVisualFileDto(
+    val file: FileDto,
+    val path: List<String> = emptyList(),
+    val match: VisualMatchDto,
+)
+
+/** Görsel aramanın cevabı; [pending] görselleri henüz taranmamış dosya sayısı. */
+data class AssistantVisualDto(
+    val files: List<AssistantVisualFileDto>,
+    val checked: Int,
+    val rejected: Int,
+    val pending: Int,
+)
+
+/** Asistanın dosya sorgusunun cevabı: eşleşenlerin sayısı, toplam boyutu (bayt) ve ilk birkaçı. */
+data class AssistantFilesDto(
+    val total: Int,
+    @SerializedName("total_size") val totalSize: Long,
+    val files: List<AssistantFileDto>,
+)

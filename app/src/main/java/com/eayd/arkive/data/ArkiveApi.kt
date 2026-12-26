@@ -84,6 +84,38 @@ interface ArkiveApi {
     @GET("search")
     suspend fun search(@Query("q") query: String, @Query("mode") mode: String): List<SearchHitDto>
 
+    /**
+     * Asistanın dosya sorgusu. Boş bırakılan süzgeç uygulanmaz; [kinds] birden çok tür olabilir ("document" bütün
+     * belgeler). [since] dahil, [until] hariç (ISO 8601, UTC). [text] adında ya da içinde geçmesi gereken kelimeler.
+     */
+    @GET("assistant/files")
+    suspend fun assistantFiles(
+        @Query("kind") kinds: List<String>? = null,
+        @Query("has_summary") hasSummary: Boolean? = null,
+        @Query("favorite") favorite: Boolean? = null,
+        @Query("since") since: String? = null,
+        @Query("until") until: String? = null,
+        @Query("q") text: String? = null,
+        @Query("sort") sort: String = "newest",
+        @Query("limit") limit: Int = 10,
+    ): AssistantFilesDto
+
+    /**
+     * Görsel arama: görselleri [query]'ye en çok benzeyen dosyalar (resim, PDF sayfası, belgedeki resim, video karesi).
+     * Sunucu ilk adayları Gemma 4'e doğrulatabildiği için uzun sürebilir; [ApiClient.aiApi] ile çağrılır. Görsel arama
+     * kapalıysa 503.
+     */
+    @GET("assistant/visual")
+    suspend fun assistantVisual(
+        @Query("q") query: String,
+        @Query("kind") kinds: List<String>? = null,
+        @Query("has_summary") hasSummary: Boolean? = null,
+        @Query("favorite") favorite: Boolean? = null,
+        @Query("since") since: String? = null,
+        @Query("until") until: String? = null,
+        @Query("limit") limit: Int = 10,
+    ): AssistantVisualDto
+
     /** Tamamlanmış özetler, en yenisi önce. */
     @GET("summaries")
     suspend fun getSummaries(): List<SummaryItemDto>

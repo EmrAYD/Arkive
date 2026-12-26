@@ -16,11 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eayd.arkive.data.FolderLocations
 import com.eayd.arkive.data.PlanStatus
+import com.eayd.arkive.data.SharedFiles
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.screens.folders.BrowserContent
 import com.eayd.arkive.screens.profile.ProfileScreen
@@ -51,7 +55,10 @@ import kotlinx.coroutines.launch
 /** Profil sayfasının kayma süresi (ms). */
 private const val PROFILE_SLIDE_MILLIS = 300
 
-/** Ana ekran: üstte menü düğmesi, arama kutusu ve profil düğmesi, altında seçili bölüm. */
+/** Sağ alttaki asistan düğmesinin altında kalmasın diye listelerin ve bildirimlerin altına bırakılan boşluk. */
+private val ASSISTANT_BUTTON_CLEARANCE = 72.dp
+
+/** Ana ekran: üstte menü düğmesi, arama kutusu ve profil düğmesi, altında seçili bölüm, sağ altta asistan düğmesi. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
@@ -61,6 +68,7 @@ fun HomeScreen(
     onOpenTrashFolder: (folderId: String) -> Unit,
     onOpenTrashFile: (fileId: String) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenAssistant: () -> Unit,
     homeViewModel: HomeViewModel = viewModel(),
 ) {
     val state by homeViewModel.state.collectAsState()
@@ -74,6 +82,14 @@ fun HomeScreen(
 
     LaunchedEffect(drawerState.currentValue) {
         if (drawerState.currentValue == DrawerValue.Open) homeViewModel.refresh()
+    }
+    // "Paylaş > Arkive" ile Ana Sayfa'ya yükleme seçilince dosya listesi açılır; yüklemeler orada görünür.
+    val shareRequest by SharedFiles.request.collectAsState()
+    LaunchedEffect(shareRequest) {
+        if (shareRequest != null && shareRequest?.folderId == null) {
+            section = HomeSection.Files
+            showProfile = false
+        }
     }
     val planName = PlanStatus.quota.collectAsState().value?.planName
     LaunchedEffect(planName) {
@@ -134,6 +150,7 @@ fun HomeScreen(
                             onOpenFolder = { onOpenFolder(it.id) },
                             onOpenFile = { onOpenFile(it.id) },
                             active = !showProfile,
+                            bottomInset = ASSISTANT_BUTTON_CLEARANCE,
                         )
 
                         HomeSection.Files -> BrowserContent(
@@ -144,12 +161,25 @@ fun HomeScreen(
                             onOpenFolder = { onOpenFolder(it.id) },
                             onOpenFile = { onOpenFile(it.id) },
                             active = !showProfile,
+                            bottomInset = ASSISTANT_BUTTON_CLEARANCE,
                         )
 
                         HomeSection.AiResults -> AiSummariesContent(
                             viewModel = viewModel(key = "summaries"),
                             onOpenFile = onOpenFile,
+                            bottomInset = ASSISTANT_BUTTON_CLEARANCE,
                         )
+                    }
+
+                    if (section != HomeSection.Trash) {
+                        FloatingActionButton(
+                            onClick = onOpenAssistant,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                        ) {
+                            Icon(Icons.Filled.SmartToy, contentDescription = Txt.assistant.open)
+                        }
                     }
                 }
             }

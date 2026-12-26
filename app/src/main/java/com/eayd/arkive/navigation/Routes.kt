@@ -7,6 +7,7 @@ object Routes {
     const val REGISTER = "register"
     const val HOME = "home"
     const val SEARCH = "search"
+    const val ASSISTANT = "assistant"
 
     const val FOLDER = "folder/{folderId}"
     const val PREVIEW = "preview/{fileId}?readOnly={readOnly}"
