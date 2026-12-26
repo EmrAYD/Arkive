@@ -49,9 +49,6 @@ sealed interface ProfileDialog {
 
     /** Özetleri okuyan ses. */
     data object SpeechVoice : ProfileDialog
-
-    /** Model ölçümü (yalnızca telefona ölçüm klasörü konduysa). */
-    data object ModelBench : ProfileDialog
 }
 
 data class ProfileUiState(

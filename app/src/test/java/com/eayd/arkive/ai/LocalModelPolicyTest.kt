@@ -44,7 +44,7 @@ class LocalModelPolicyTest {
         assertTrue(LocalModelPolicy.isOldCache("gemma-4-E2B-it.litertlm_1797_2588147712.xnnpack_cache", current))
         assertFalse(LocalModelPolicy.isOldCache("${current}_1798_2481831936.xnnpack_cache", current))
         assertFalse(LocalModelPolicy.isOldCache("rapor.pdf", current))
-        // Ölçüm için telefona konan başka modellerin önbelleğine dokunulmaz.
+        // Başka modellerin önbelleğine dokunulmaz.
         assertFalse(LocalModelPolicy.isOldCache("Qwen3.5-2B_int8.litertlm_17_19.xnnpack_cache", current))
     }
 

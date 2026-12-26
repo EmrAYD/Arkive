@@ -85,10 +85,10 @@ object LocalSummarizer {
     }
 
     /** Hızlı tahmin (speculative decoding) ayarı; model desteklemiyorsa motor bunsuz açılır. */
-    internal val fastDecoding = SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.ADAPTIVE)
+    private val fastDecoding = SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.ADAPTIVE)
 
-    /** Motor ayarları; ölçüm modu da aynısını kullanır. */
-    internal fun engineConfig(modelPath: String, backend: Backend, speculative: SpeculativeDecodingConfig?) =
+    /** Motor ayarları. */
+    private fun engineConfig(modelPath: String, backend: Backend, speculative: SpeculativeDecodingConfig?) =
         EngineConfig(
             modelPath = modelPath,
             backend = backend,
@@ -97,8 +97,8 @@ object LocalSummarizer {
             speculativeDecodingConfig = speculative,
         )
 
-    /** Bir özet isteğinin ayarları (sistem istemi, örnekleme, düşünme kapalı); ölçüm modu da aynısını kullanır. */
-    internal fun conversationConfig(language: AppLanguage, maxTokens: Int) = ConversationConfig(
+    /** Bir özet isteğinin ayarları (sistem istemi, örnekleme, düşünme kapalı). */
+    private fun conversationConfig(language: AppLanguage, maxTokens: Int) = ConversationConfig(
         systemInstruction = Contents.of(LocalSummaryPipeline.systemPrompt(language)),
         samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3),
         maxOutputToken = maxTokens,

@@ -22,7 +22,6 @@ interface Strings {
     val search: SearchStrings
     val assistant: AssistantStrings
     val speech: SpeechStrings
-    val bench: BenchStrings
 }
 
 /** Yapay zeka özetleme metinleri. */
@@ -697,53 +696,4 @@ interface SpeechStrings {
     val qualityLow: String
     val voiceLoading: String
     val stop: String
-}
-
-/** Model ölçümü ekranı (veri setiyle model karşılaştırması). */
-interface BenchStrings {
-    val title: String
-    val rowSubtitle: String
-    fun folder(path: Any?): String
-    val noFolder: String
-    val models: String
-    val noModels: String
-    fun documents(count: Any?): String
-    val noDocuments: String
-    val backend: String
-    val backendApp: String
-    val backendCpu: String
-    val backendGpu: String
-    val repeats: String
-    val freshEngine: String
-    val fastDecoding: String
-    val fastDecodingHint: String
-    val start: String
-    val stop: String
-    val close: String
-    val refresh: String
-    val keepOpen: String
-    fun resultsHint(path: Any?): String
-    val chargingWarning: String
-    val busy: String
-    fun progressModel(index: Any?, count: Any?, name: Any?): String
-    fun progressDocument(id: Any?, run: Any?, repeats: Any?): String
-    fun progressCount(done: Any?, total: Any?): String
-    fun elapsed(time: Any?): String
-    fun remaining(time: Any?): String
-    fun last(text: Any?): String
-    val loadingModel: String
-    val reading: String
-    fun step(done: Any?, total: Any?): String
-    fun cooling(temp: Any?): String
-    fun lastDone(seconds: Any?, speed: Any?): String
-    fun lastFailed(message: Any?): String
-    fun finished(count: Any?, path: Any?): String
-    fun nothingToDo(path: Any?): String
-    fun stopped(count: Any?): String
-    fun failed(message: Any?): String
-    fun engineFailed(backend: Any?, message: Any?): String
-    fun readFailed(message: Any?): String
-    val emptySummary: String
-    val appClosed: String
-    val chargingNote: String
 }
