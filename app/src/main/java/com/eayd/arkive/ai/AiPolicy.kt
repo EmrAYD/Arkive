@@ -3,8 +3,11 @@ package com.eayd.arkive.ai
 import com.eayd.arkive.i18n.Txt
 import com.eayd.arkive.utils.formatBytes
 
-/** Özetlenebilen dosya türleri. Docx eski .doc, Xlsx eski .xls, Pptx eski .ppt dosyalarını da kapsar. */
-enum class SummarizableKind { Text, Pdf, Docx, Xlsx, Pptx }
+/**
+ * Özetlenebilen dosya türleri. Docx eski .doc, Xlsx eski .xls, Pptx eski .ppt dosyalarını da kapsar. [Audio] yalnızca
+ * sunucuda özetlenir: konuşmayı yazıya çeviren model (Whisper) oradadır.
+ */
+enum class SummarizableKind { Text, Pdf, Docx, Xlsx, Pptx, Audio }
 
 /** Telefonda açılan belgenin kelime, sayfa ve görsel sayısı. Sayfa sayısı bilinmiyorsa null. */
 data class DocumentStats(val words: Int, val pages: Int?, val images: Int)
@@ -15,6 +18,7 @@ enum class LocalRejection {
     TooManyPages,
     ImageHeavy,
     NoText,
+    ServerOnlyAudio,
     ;
 
     val message: String
@@ -23,6 +27,7 @@ enum class LocalRejection {
             TooManyPages -> Txt.ai.rejectTooManyPages(AiPolicy.LOCAL_MAX_PAGES)
             ImageHeavy -> Txt.ai.rejectImageHeavy
             NoText -> Txt.ai.rejectNoText
+            ServerOnlyAudio -> Txt.ai.rejectAudio
         }
 }
 
@@ -105,23 +110,33 @@ object AiPolicy {
     /** Sayfa başına bundan az kelime varsa PDF taranmış sayılır. */
     const val SCANNED_MIN_WORDS_PER_PAGE: Int = 20
 
-    /** Dosyayı açmadan, yalnızca boyutuna bakarak telefona uygun olup olmadığını söyler. */
-    fun localPrecheck(sizeBytes: Long): LocalRejection? = if (sizeBytes <= LOCAL_MAX_BYTES) null else LocalRejection.TooBig
+    /** Dosyayı açmadan, türüne ve boyutuna bakarak telefona uygun olup olmadığını söyler. */
+    fun localPrecheck(sizeBytes: Long, kind: SummarizableKind? = null): LocalRejection? = when {
+        kind == SummarizableKind.Audio -> LocalRejection.ServerOnlyAudio
+        sizeBytes > LOCAL_MAX_BYTES -> LocalRejection.TooBig
+        else -> null
+    }
 
     /**
      * Dosyanın telefonda mı bulutta mı özetleneceğini seçer.
      *
      * Model hazır değilse "Yerel + Bulut" da buluta gider.
      */
-    fun route(mode: AiMode, modelReady: Boolean, sizeBytes: Long): SummaryRoute = when (mode) {
+    fun route(
+        mode: AiMode,
+        modelReady: Boolean,
+        sizeBytes: Long,
+        kind: SummarizableKind? = null,
+    ): SummaryRoute = when (mode) {
         AiMode.Local -> SummaryRoute.PhoneOnly
         AiMode.Cloud -> SummaryRoute.Cloud
         AiMode.Hybrid ->
-            if (modelReady && localPrecheck(sizeBytes) == null) SummaryRoute.PhoneThenCloud else SummaryRoute.Cloud
+            if (modelReady && localPrecheck(sizeBytes, kind) == null) SummaryRoute.PhoneThenCloud else SummaryRoute.Cloud
     }
 
     /** Bu dosya için telefonda model gerekiyor mu. */
-    fun wantsModel(mode: AiMode, sizeBytes: Long): Boolean = mode.allowsLocal && localPrecheck(sizeBytes) == null
+    fun wantsModel(mode: AiMode, sizeBytes: Long, kind: SummarizableKind? = null): Boolean =
+        mode.allowsLocal && localPrecheck(sizeBytes, kind) == null
 
     /** Açılan belge telefonda özetlenemiyorsa nedenini döner, uygunsa null. */
     fun localRejection(stats: DocumentStats): LocalRejection? = when {
@@ -175,8 +190,18 @@ object AiPolicy {
 
     private val powerPointExtensions = setOf("pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "ppt", "pps", "pot")
 
+    private val audioExtensions = setOf(
+        "mp3", "m4a", "m4b", "aac", "wav", "ogg", "oga", "opus", "flac", "amr", "wma", "aif", "aiff",
+    )
+
+    /** Ses türünde gelen ama konuşma içermeyen dosyalar: nota (MIDI) ve çalma listeleri. */
+    private val notSpeechMimeTypes = setOf(
+        "audio/midi", "audio/x-midi", "audio/mid", "audio/x-mpegurl", "audio/mpegurl", "audio/x-scpls",
+    )
+
     /**
-     * Özetlenebilen türler. Bir türü kapatmak için buradan çıkarın; backend'deki SUMMARY_FILE_KINDS ile aynı olmalı.
+     * Özetlenebilen türler. Bir türü kapatmak için buradan çıkarın; backend'deki SUMMARY_FILE_KINDS (ses için
+     * AUDIO_SUMMARY_ENABLED) ile aynı olmalı.
      */
     val SUPPORTED_KINDS: Set<SummarizableKind> = setOf(
         SummarizableKind.Text,
@@ -184,6 +209,7 @@ object AiPolicy {
         SummarizableKind.Docx,
         SummarizableKind.Xlsx,
         SummarizableKind.Pptx,
+        SummarizableKind.Audio,
     )
 
     /**
@@ -199,11 +225,13 @@ object AiPolicy {
             ext in excelExtensions -> SummarizableKind.Xlsx
             ext in powerPointExtensions -> SummarizableKind.Pptx
             ext in textExtensions -> SummarizableKind.Text
+            ext in audioExtensions -> SummarizableKind.Audio
             mime == "application/pdf" -> SummarizableKind.Pdf
             mime in wordMimeTypes -> SummarizableKind.Docx
             mime in excelMimeTypes -> SummarizableKind.Xlsx
             mime in powerPointMimeTypes -> SummarizableKind.Pptx
             mime.startsWith("text/") -> SummarizableKind.Text
+            mime == "application/ogg" || (mime.startsWith("audio/") && mime !in notSpeechMimeTypes) -> SummarizableKind.Audio
             else -> null
         }
         return kind?.takeIf { it in SUPPORTED_KINDS }

@@ -11,6 +11,7 @@ import com.eayd.arkive.data.PlusOffer
 import com.eayd.arkive.data.SummaryQuota
 import com.eayd.arkive.data.WifiRequiredException
 import com.eayd.arkive.data.SaveSummaryRequest
+import com.eayd.arkive.data.ServerStatus
 import com.eayd.arkive.data.SummarizeRequest
 import com.eayd.arkive.data.SummaryResponse
 import com.eayd.arkive.i18n.Txt
@@ -196,13 +197,14 @@ object AiSummarizer {
                 val quota = refreshQuota()
                 val limit = quota?.limit
                 val mode = PlanPolicy.effectiveMode(AppSettings.aiMode.value, cloudAllowed = quota?.cloud == true)
+                val kind = AiPolicy.kindOf(file.mimeType, file.name)
                 when {
                     quota == null -> _notices.tryEmit(Txt.ai.needsConnection)
                     quota.full && limit != null -> PlusOffer.show(PlanPolicy.limitMessage(limit))
-                    !AiPolicy.wantsModel(mode, file.size) -> {
-                        val tooBig = AiPolicy.localPrecheck(file.size)
-                        if (mode == AiMode.Local && tooBig != null) {
-                            report(blocked(file, tooBig))
+                    !AiPolicy.wantsModel(mode, file.size, kind) -> {
+                        val unfit = AiPolicy.localPrecheck(file.size, kind)
+                        if (mode == AiMode.Local && unfit != null) {
+                            report(blocked(file, unfit))
                         } else {
                             _ui.value = SummaryUi.Confirm(file)
                         }
@@ -436,14 +438,14 @@ object AiSummarizer {
     private suspend fun summarize(file: FileDto, password: String?, preferCloud: Boolean = false): String {
         val kind = AiPolicy.kindOf(file.mimeType, file.name) ?: throw AiFailure(UNSUPPORTED_MESSAGE)
         val mode = PlanPolicy.effectiveMode(AppSettings.aiMode.value, cloudAllowed = PlanStatus.quota.value?.cloud == true)
-        val route = AiPolicy.route(mode, modelReady = LocalSummarizer.available, sizeBytes = file.size)
+        val route = AiPolicy.route(mode, modelReady = LocalSummarizer.available, sizeBytes = file.size, kind = kind)
         return when (if (preferCloud && route == SummaryRoute.PhoneThenCloud) SummaryRoute.Cloud else route) {
             SummaryRoute.Cloud -> summarizeInCloud(file, password)
             SummaryRoute.PhoneThenCloud ->
                 summarizeOnPhone(file, kind, password, cloudFallback = true) ?: summarizeInCloud(file, password)
             SummaryRoute.PhoneOnly -> {
+                AiPolicy.localPrecheck(file.size, kind)?.let { throw blocked(file, it) }
                 if (!LocalSummarizer.available) throw AiFailure(Txt.localAi.notReady)
-                AiPolicy.localPrecheck(file.size)?.let { throw blocked(file, it) }
                 summarizeOnPhone(file, kind, password, cloudFallback = false)
                     ?: throw AiFailure(Txt.ai.summarizeFailed(file.name, Txt.localAi.runFailed))
             }
@@ -547,7 +549,7 @@ object AiSummarizer {
                 }
                 val wanted = files.filter {
                     it.status == "ready" && it.id !in _running.value && it.size in 1..AiPolicy.PREFETCH_MAX_BYTES &&
-                        AiPolicy.kindOf(it.mimeType, it.name) != null && InputCache.get(it.id, it.size) == null
+                        opensOnPhone(it) && InputCache.get(it.id, it.size) == null
                 }.sortedBy { it.hasSummary }.take(InputCache.MAX_PER_PASS)
                 for (f in wanted) {
                     try {
@@ -565,6 +567,12 @@ object AiSummarizer {
                 prefetching.unlock()
             }
         }
+    }
+
+    /** Telefonda okunup özetlenebilen bir belge mi; ses dosyaları sunucuda özetlenir, önceden indirilmez. */
+    private fun opensOnPhone(file: FileDto): Boolean {
+        val kind = AiPolicy.kindOf(file.mimeType, file.name) ?: return false
+        return kind != SummarizableKind.Audio
     }
 
     private suspend fun prefetchSummaries(files: List<FileDto>) {
@@ -704,11 +712,14 @@ object AiSummarizer {
         scope.launch { flushPending() }
         resumeCloudJobs()
         resumeLocalJobs()
+        // Sunucu geri gelince telefonda bekleyen özetler yüklenir.
+        scope.launch { ServerStatus.back.collect { flushPending() } }
         try {
             context.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
                 object : ConnectivityManager.NetworkCallback() {
                     override fun onAvailable(network: Network) {
                         _networkBack.tryEmit(Unit)
+                        ServerStatus.probeNow()
                         scope.launch { flushPending() }
                     }
                 },
@@ -718,8 +729,10 @@ object AiSummarizer {
 
     /** Dosyayı sunucuda özetler. */
     private suspend fun summarizeInCloud(file: FileDto, password: String?): String {
-        setStatus(file.id, Txt.ai.summarizingOnServer)
-        setPhase(file.id, SummaryPhase.InCloud(file.size))
+        val audio = AiPolicy.kindOf(file.mimeType, file.name) == SummarizableKind.Audio
+        val working = if (audio) Txt.ai.transcribingOnServer else Txt.ai.summarizingOnServer
+        setStatus(file.id, working)
+        setPhase(file.id, SummaryPhase.InCloud(file.size, audio))
         CloudJobs.add(file.id, file.name)
         var stillRunningOnServer = false
         try {
@@ -727,7 +740,7 @@ object AiSummarizer {
                 password = password?.takeIf { it.isNotEmpty() },
                 language = AppSettings.summaryLanguage.value.tag,
             )
-            return keep(file.id, file.name, requestCloud(file.id, request))
+            return keep(file.id, file.name, requestCloud(file.id, request, working))
         } catch (e: ServerUnreachable) {
             stillRunningOnServer = true
             throw AiFailure(Txt.ai.serverUnreachableStillRunning(file.name))
@@ -742,8 +755,11 @@ object AiSummarizer {
 
     private class ServerUnreachable : Exception()
 
-    /** Bulut isteğini gönderir. Bağlantı koparsa aynı istek yeniden gönderilir; sunucu süren işe katar. */
-    private suspend fun requestCloud(fileId: String, request: SummarizeRequest): SummaryResponse {
+    /**
+     * Bulut isteğini gönderir. Bağlantı koparsa ya da iş uzun sürerse aynı istek yeniden gönderilir; sunucu süren işe
+     * katar. [working] iş sürerken gösterilen adım.
+     */
+    private suspend fun requestCloud(fileId: String, request: SummarizeRequest, working: String): SummaryResponse {
         var attempt = 0
         while (true) {
             try {
@@ -751,10 +767,14 @@ object AiSummarizer {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
+                if (CloudJobPolicy.serverStillWorking(e)) {
+                    attempt = 0
+                    continue
+                }
                 val wait = CloudJobPolicy.retryDelayMs(attempt++) ?: throw ServerUnreachable()
                 setStatus(fileId, Txt.ai.connectionLostStillRunning)
                 delay(wait)
-                setStatus(fileId, Txt.ai.summarizingOnServer)
+                setStatus(fileId, working)
             }
         }
     }
@@ -829,12 +849,14 @@ object AiSummarizer {
             }
             if (job.fileId in _running.value) continue
             _running.update { it + job.fileId }
-            setStatus(job.fileId, Txt.ai.summarizingOnServer)
-            setPhase(job.fileId, SummaryPhase.InCloud(sizeBytes = 0), startedAtMs = job.startedAtMs)
+            val audio = AiPolicy.kindOf(null, job.fileName) == SummarizableKind.Audio
+            val working = if (audio) Txt.ai.transcribingOnServer else Txt.ai.summarizingOnServer
+            setStatus(job.fileId, working)
+            setPhase(job.fileId, SummaryPhase.InCloud(sizeBytes = 0, audio = audio), startedAtMs = job.startedAtMs)
             runCatching { SummaryService.start(AppSettings.appContext) }
             jobs[job.fileId] = scope.launch {
                 try {
-                    val saved = requestCloud(job.fileId, SummarizeRequest(joinOnly = true))
+                    val saved = requestCloud(job.fileId, SummarizeRequest(joinOnly = true), working)
                     CloudJobs.remove(job.fileId)
                     val summary = keep(job.fileId, job.fileName, saved)
                     val file = try {

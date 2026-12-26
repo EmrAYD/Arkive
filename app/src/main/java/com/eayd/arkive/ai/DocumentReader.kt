@@ -37,6 +37,8 @@ object DocumentReader {
                         AndroidFonts.ensure(context)
                         readOffice(file.readBytes(), kind, password)
                     }
+                    // Ses telefonda okunmaz; AiPolicy.localPrecheck buraya gelmeden sunucuya yönlendirir.
+                    SummarizableKind.Audio -> throw UnreadableDocumentException(Txt.ai.rejectAudio)
                 }
             } catch (e: IOException) {
                 throw UnreadableDocumentException(Txt.docs.unreadableMaybeCorrupt, e)

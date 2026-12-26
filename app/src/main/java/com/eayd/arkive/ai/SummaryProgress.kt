@@ -13,8 +13,8 @@ sealed interface SummaryPhase {
     /** Telefonda özetleniyor: [total] adımın [step]. adımı. */
     data class OnPhone(val step: Int, val total: Int) : SummaryPhase
 
-    /** Sunucuda özetleniyor; büyük dosya daha uzun sürer. */
-    data class InCloud(val sizeBytes: Long) : SummaryPhase
+    /** Sunucuda özetleniyor; büyük dosya daha uzun sürer. [audio] ise önce konuşma yazıya çevrilir. */
+    data class InCloud(val sizeBytes: Long, val audio: Boolean = false) : SummaryPhase
 }
 
 /** Bir aşamanın başladığı an ve o andaki yüzde. */
@@ -51,7 +51,13 @@ object SummaryProgress {
         SummaryPhase.Reading -> 3_000
         SummaryPhase.LoadingModel -> 10_000
         is SummaryPhase.OnPhone -> 20_000
-        is SummaryPhase.InCloud -> (15_000 + phase.sizeBytes / (1024 * 1024) * 10_000).coerceIn(15_000, 180_000)
+        is SummaryPhase.InCloud ->
+            if (phase.audio) {
+                // 1 MB sıkıştırılmış ses yaklaşık 1-2 dakikalık konuşmadır.
+                (45_000 + phase.sizeBytes * 25_000 / (1024 * 1024)).coerceIn(45_000, 1_200_000)
+            } else {
+                (15_000 + phase.sizeBytes / (1024 * 1024) * 10_000).coerceIn(15_000, 180_000)
+            }
     }
 
     /** Yeni aşamayı başlatır; yüzde geri gitmesin diye o anki yüzdeden devam eder. */

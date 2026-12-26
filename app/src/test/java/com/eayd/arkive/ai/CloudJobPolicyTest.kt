@@ -1,5 +1,8 @@
 package com.eayd.arkive.ai
 
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -36,5 +39,14 @@ class CloudJobPolicyTest {
         assertTrue(CloudJobPolicy.shouldResume(start, start + CloudJobPolicy.RESUME_WINDOW_MS))
         assertFalse(CloudJobPolicy.shouldResume(start, start + CloudJobPolicy.RESUME_WINDOW_MS + 1))
         assertFalse(CloudJobPolicy.shouldResume(start, start - 1)) // saat geri alınmış: güvenilmez kayıt
+    }
+
+    @Test
+    fun `uzun suren is baglanti kopmasi sayilmaz`() {
+        assertTrue(CloudJobPolicy.serverStillWorking(SocketTimeoutException("timeout")))
+        assertTrue(CloudJobPolicy.serverStillWorking(SocketTimeoutException("Read timed out")))
+        assertFalse(CloudJobPolicy.serverStillWorking(SocketTimeoutException("failed to connect to /192.168.1.20 (port 8000)")))
+        assertFalse(CloudJobPolicy.serverStillWorking(ConnectException("Connection refused")))
+        assertFalse(CloudJobPolicy.serverStillWorking(IOException("unexpected end of stream")))
     }
 }

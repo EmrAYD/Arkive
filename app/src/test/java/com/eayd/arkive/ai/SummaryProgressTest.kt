@@ -46,4 +46,14 @@ class SummaryProgressTest {
         assertTrue(big > small)
         assertTrue(SummaryProgress.expectedMs(SummaryPhase.InCloud(5L * 1024 * 1024 * 1024)) <= 180_000)
     }
+
+    @Test
+    fun `ses kaydinin sunucuda daha uzun surmesi beklenir`() {
+        val mb = 1024L * 1024
+        val shortVoice = SummaryProgress.expectedMs(SummaryPhase.InCloud(200_000, audio = true))
+        val lecture = SummaryProgress.expectedMs(SummaryPhase.InCloud(20 * mb, audio = true))
+        assertTrue(shortVoice in 45_000L..60_000L)
+        assertTrue(lecture > SummaryProgress.expectedMs(SummaryPhase.InCloud(20 * mb)))
+        assertEquals(1_200_000L, SummaryProgress.expectedMs(SummaryPhase.InCloud(200 * mb, audio = true)))
+    }
 }

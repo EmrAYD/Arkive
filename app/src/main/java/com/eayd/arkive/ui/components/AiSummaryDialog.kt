@@ -43,6 +43,7 @@ import com.eayd.arkive.ai.AiSummarizer
 import com.eayd.arkive.ai.LocalModel
 import com.eayd.arkive.ai.LocalModelState
 import com.eayd.arkive.ai.SpeechStatus
+import com.eayd.arkive.ai.SummarizableKind
 import com.eayd.arkive.ai.SummaryRoute
 import com.eayd.arkive.ai.SummaryUi
 import com.eayd.arkive.data.AppSettings
@@ -79,7 +80,8 @@ private fun summaryRoute(file: FileDto): SummaryRoute {
     val cloud = PlanStatus.quota.collectAsState().value?.cloud == true
     val aiMode by AppSettings.aiMode.collectAsState()
     val modelReady = LocalModel.state.collectAsState().value == LocalModelState.Ready
-    return AiPolicy.route(PlanPolicy.effectiveMode(aiMode, cloud), modelReady, file.size)
+    val kind = AiPolicy.kindOf(file.mimeType, file.name)
+    return AiPolicy.route(PlanPolicy.effectiveMode(aiMode, cloud), modelReady, file.size, kind)
 }
 
 /** AI düğmesinin pencereleri: onay, parola, durdurma, özet, silme ve model indirme. */
@@ -102,7 +104,12 @@ fun AiSummaryDialogHost() {
                             when (summaryRoute(state.file)) {
                                 SummaryRoute.PhoneOnly -> Txt.ai.confirmOnPhone
                                 SummaryRoute.PhoneThenCloud -> Txt.ai.confirmPhoneThenCloud
-                                SummaryRoute.Cloud -> Txt.ai.confirmInCloud
+                                SummaryRoute.Cloud ->
+                                    if (AiPolicy.kindOf(state.file.mimeType, state.file.name) == SummarizableKind.Audio) {
+                                        Txt.ai.confirmAudio
+                                    } else {
+                                        Txt.ai.confirmInCloud
+                                    }
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.outline,
