@@ -48,6 +48,11 @@ data class SpeechState(
 /**
  * Özeti telefonun metin okuma motoruyla sesli okur.
  *
+ * Türkçe özetler varsayılan olarak telefonda çalışan doğal sesle ([NaturalSpeech], EMA Lightning) okunur; model
+ * yoksa ya da hata verirse okuma aynı cümleden telefonun metin okuma sesiyle sürer. Metin okuma motorunda yalnızca
+ * internet gerektirmeyen ses kullanılır ([SpeechVoices]); yerel ses yoksa ses paketini indirme önerilir. Ses, Profil >
+ * Okuma sesi'nden seçilir. Sayılar, tarihler ve kısaltmalar okunmadan önce [SpeechReading] ile okunuşuna çevrilir.
+ *
  * Metin cümlelere bölünüp sırayla okunur; duraklatınca okunan cümlenin başından sürer. Başka bir ses (arama, müzik)
  * gelince ya da kulaklık çıkarılınca durur. [onStart] her başlatmada, okuma başladıktan hemen sonra çağrılır.
  */
@@ -59,7 +64,7 @@ class SummarySpeaker(
 ) {
 
     private val appContext = context.applicationContext
-    private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs = appContext.getSharedPreferences(SpeechSettings.PREFS, Context.MODE_PRIVATE)
     private val audio = appContext.getSystemService(AudioManager::class.java)
 
     /** Okunacak parçaların metindeki yerleri. */
@@ -69,7 +74,7 @@ class SummarySpeaker(
     val language: AppLanguage = SpeechText.languageOf(text, fallback)
 
     private val _state = MutableStateFlow(
-        SpeechState(speed = prefs.getFloat(KEY_SPEED, 1f).takeIf { it in SpeechText.SPEEDS } ?: 1f),
+        SpeechState(speed = prefs.getFloat(SpeechSettings.KEY_SPEED, 1f).takeIf { it in SpeechText.SPEEDS } ?: 1f),
     )
     val state: StateFlow<SpeechState> = _state.asStateFlow()
 
@@ -78,6 +83,17 @@ class SummarySpeaker(
     private var playWhenReady = false
     private var resumeOnFocus = false
     private var released = false
+
+    /** Okunuşu düzeltilmiş cümleler; ses motoruna ve doğal sese bunlar gider, ekrandaki özet aynı kalır. */
+    private val spoken: List<String> by lazy {
+        sentences.map { SpeechReading.spoken(text.substring(it.first, it.last + 1), language) }
+    }
+
+    /** Şu an doğal sesle mi okunuyor. */
+    private var naturalActive = false
+
+    /** Doğal ses bu özette bir kez hata verdiyse okuma telefonun metin okuma sesiyle sürer. */
+    private var naturalFailed = false
 
     /** Her yeni okumada artar; eski okumadan gelen geri bildirimler yok sayılır. */
     @Volatile
@@ -121,6 +137,28 @@ class SummarySpeaker(
     }
     private var noisyRegistered = false
 
+    private val naturalListener = object : NaturalSpeech.Listener {
+        override fun onSentence(index: Int) {
+            _state.update { it.copy(status = SpeechStatus.Playing, sentence = index, problem = null) }
+        }
+
+        override fun onFinished() {
+            naturalActive = false
+            quiet()
+            _state.update { it.copy(status = SpeechStatus.Idle, sentence = 0) }
+        }
+
+        override fun onFailed(index: Int) {
+            // Doğal ses üretilemedi: aynı cümleden telefonun metin okuma sesiyle sürer.
+            naturalActive = false
+            naturalFailed = true
+            _state.update { it.copy(status = SpeechStatus.Paused, sentence = index) }
+            play()
+        }
+    }
+    private val naturalLazy = lazy { NaturalSpeech(appContext, attributes, naturalListener) }
+    private val natural by naturalLazy
+
     private val progress = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String) {
             val index = indexOf(utteranceId) ?: return
@@ -150,6 +188,11 @@ class SummarySpeaker(
             SpeechStatus.Unavailable -> if (_state.value.problem != SpeechProblem.Failed) return
             else -> Unit
         }
+        if (useNatural()) {
+            speakNaturally(_state.value.sentence)
+            onStart(this)
+            return
+        }
         if (ready) {
             speakFrom(_state.value.sentence)
         } else {
@@ -176,10 +219,14 @@ class SummarySpeaker(
     /** Okuma hızını sıradakiyle değiştirir; seçim sonraki özetlerde de kullanılır. */
     fun cycleSpeed() {
         val speed = SpeechText.nextSpeed(_state.value.speed)
-        prefs.edit().putFloat(KEY_SPEED, speed).apply()
+        prefs.edit().putFloat(SpeechSettings.KEY_SPEED, speed).apply()
         _state.update { it.copy(speed = speed) }
         tts?.setSpeechRate(speed)
-        if (_state.value.status == SpeechStatus.Playing) speakFrom(_state.value.sentence)
+        if (naturalActive) {
+            natural.speed = speed
+        } else if (_state.value.status == SpeechStatus.Playing) {
+            speakFrom(_state.value.sentence)
+        }
     }
 
     /** Ses motorunu kapatır; pencere kapanınca çağrılır. */
@@ -187,6 +234,8 @@ class SummarySpeaker(
         released = true
         generation++
         quiet()
+        if (naturalLazy.isInitialized()) natural.release()
+        naturalActive = false
         tts?.stop()
         tts?.shutdown()
         tts = null
@@ -200,8 +249,8 @@ class SummarySpeaker(
             _state.update { it.copy(status = SpeechStatus.Unavailable, problem = SpeechProblem.NoEngine) }
             return
         }
-        val result = engine.setLanguage(language.locale)
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+        // Yalnızca telefonda çalışan ses kullanılır; internetli seste özet metni telefondan çıkardı.
+        if (!SpeechVoices.useLocal(engine, language.locale, SpeechSettings.phoneVoice(appContext))) {
             _state.update { it.copy(status = SpeechStatus.Unavailable, problem = SpeechProblem.NoVoice) }
             return
         }
@@ -216,6 +265,21 @@ class SummarySpeaker(
         }
     }
 
+    /** Türkçe özet, doğal ses seçiliyse, model uygulamadaysa ve bu özette hata vermediyse doğal sesle okunur. */
+    private fun useNatural(): Boolean =
+        !naturalFailed && SpeechSettings.useNatural(appContext, language) && EmaTts.isInstalled(appContext)
+
+    private fun speakNaturally(index: Int) {
+        if (!requestFocus()) return
+        listenForNoisy()
+        generation++
+        tts?.stop()
+        naturalActive = true
+        _state.update { it.copy(status = SpeechStatus.Preparing, sentence = index, problem = null) }
+        natural.speed = _state.value.speed
+        natural.play(spoken, index)
+    }
+
     private fun speakFrom(index: Int) {
         val engine = tts ?: return
         if (!requestFocus()) return
@@ -223,9 +287,8 @@ class SummarySpeaker(
         val run = ++generation
         engine.stop()
         for (i in index until sentences.size) {
-            val range = sentences[i]
             val mode = if (i == index) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-            engine.speak(text.substring(range.first, range.last + 1), mode, null, "$run:$i")
+            engine.speak(spoken[i], mode, null, "$run:$i")
         }
         _state.update { it.copy(status = SpeechStatus.Playing, sentence = index, problem = null) }
     }
@@ -233,6 +296,10 @@ class SummarySpeaker(
     private fun stopSpeaking(status: SpeechStatus, keepFocus: Boolean) {
         generation++
         tts?.stop()
+        if (naturalActive) {
+            natural.stop()
+            naturalActive = false
+        }
         if (!keepFocus) quiet()
         _state.update { it.copy(status = status) }
     }
@@ -286,10 +353,5 @@ class SummarySpeaker(
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         noisyRegistered = true
-    }
-
-    private companion object {
-        const val PREFS = "summary_speech"
-        const val KEY_SPEED = "speed"
     }
 }

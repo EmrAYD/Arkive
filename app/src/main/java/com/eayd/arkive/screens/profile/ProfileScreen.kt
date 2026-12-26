@@ -48,6 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.eayd.arkive.ai.AiMode
+import com.eayd.arkive.ai.SpeechSettings
+import com.eayd.arkive.ai.bench.ModelBench
 import com.eayd.arkive.data.PlanPolicy
 import com.eayd.arkive.data.PlanStatus
 import com.eayd.arkive.data.PlusOffer
@@ -80,6 +82,8 @@ fun ProfileScreen(
     val appLanguage by viewModel.appLanguage.collectAsState()
     val summaryLanguage by viewModel.summaryLanguage.collectAsState()
     val context = LocalContext.current
+    val modelBenchAvailable = remember { ModelBench.isAvailable(context) }
+    val chosenVoice by SpeechSettings.voice(context).collectAsState()
     val notices = rememberNoticeHostState()
     NoticeEffect(state.notice, notices, viewModel::clearNotice)
 
@@ -129,9 +133,17 @@ fun ProfileScreen(
                     onTheme = { viewModel.openDialog(ProfileDialog.Theme) },
                     onWifiOnlyChange = viewModel::setWifiOnly,
                     onLanguage = { viewModel.openDialog(ProfileDialog.Language) },
+                    speechVoiceLabel = if (chosenVoice == SpeechSettings.NATURAL) {
+                        Txt.speech.voiceNatural
+                    } else {
+                        Txt.speech.voicePhone
+                    },
+                    onSpeechVoice = { viewModel.openDialog(ProfileDialog.SpeechVoice) },
                     onAiMode = { viewModel.openDialog(ProfileDialog.AiProcessing) },
                     localModel = localModel,
                     onLocalModel = { viewModel.openDialog(ProfileDialog.LocalAi) },
+                    modelBenchAvailable = modelBenchAvailable,
+                    onModelBench = { viewModel.openDialog(ProfileDialog.ModelBench) },
                     onTrashRetention = { viewModel.openDialog(ProfileDialog.TrashRetention) },
                 )
 
@@ -222,6 +234,10 @@ private fun ProfileDialogs(viewModel: ProfileViewModel, state: ProfileUiState) {
             onDelete = viewModel::deleteLocalModel,
             onDismiss = close,
         )
+
+        ProfileDialog.SpeechVoice -> SpeechVoiceDialog(language = summaryLanguage, onDismiss = close)
+
+        ProfileDialog.ModelBench -> ModelBenchDialog(onDismiss = close)
 
         ProfileDialog.TrashRetention -> ChoiceDialog(
             title = Txt.profile.trashRetention,

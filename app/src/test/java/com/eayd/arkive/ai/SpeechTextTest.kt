@@ -3,6 +3,7 @@ package com.eayd.arkive.ai
 import com.eayd.arkive.i18n.AppLanguage
 import java.util.Locale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,55 @@ class SpeechTextTest {
         assertEquals(AppLanguage.Turkish, SpeechText.languageOf("Bu belge bir şirketin yıllık raporunu içeriyor.", AppLanguage.English))
         assertEquals(AppLanguage.English, SpeechText.languageOf("This document contains the annual report of a company.", AppLanguage.Turkish))
         assertEquals(AppLanguage.English, SpeechText.languageOf("12345", AppLanguage.English))
+    }
+
+    private fun voice(name: String, language: String = "tur", country: String = "TR", network: Boolean = false,
+                      installed: Boolean = true, quality: Int = 300, latency: Int = 300) =
+        SpeechText.VoiceInfo(name, language, country, network, installed, quality, latency)
+
+    @Test
+    fun `telefonda calisan en iyi ses secilir`() {
+        val voices = listOf(
+            voice("tr-ag", network = true, quality = 500),
+            voice("tr-yuklu-degil", installed = false, quality = 500),
+            voice("tr-orta", quality = 300),
+            voice("tr-iyi", quality = 400, latency = 400),
+            voice("en-iyi", language = "eng", country = "US", quality = 500),
+        )
+        assertEquals("tr-iyi", SpeechText.pickVoice(voices, "tur", "TR")?.name)
+    }
+
+    @Test
+    fun `ayni kalitede ulke ve gecikme belirler`() {
+        val voices = listOf(
+            voice("tr-yavas", latency = 400),
+            voice("tr-hizli", latency = 200),
+            voice("tr-baska-ulke", country = "CY", latency = 100),
+        )
+        assertEquals("tr-hizli", SpeechText.pickVoice(voices, "TUR", "TR")?.name)
+        assertEquals("tr-baska-ulke", SpeechText.pickVoice(voices, "tur", null)?.name)
+    }
+
+    @Test
+    fun `yalnizca internetli ses varsa secilmez`() {
+        assertNull(SpeechText.pickVoice(listOf(voice("tr-ag", network = true)), "tur", "TR"))
+        assertNull(SpeechText.pickVoice(emptyList(), "tur", "TR"))
+    }
+
+    @Test
+    fun `secilen ses yerel ve yukluyse o kullanilir`() {
+        val voices = listOf(
+            voice("tr-iyi", quality = 400),
+            voice("tr-orta", quality = 300),
+            voice("tr-ag", network = true, quality = 500),
+            voice("tr-yuklu-degil", installed = false),
+        )
+        assertEquals("tr-orta", SpeechText.pickVoice(voices, "tur", "TR", preferred = "tr-orta")?.name)
+        // İnternetli, yüklü olmayan ya da artık bulunmayan ses seçilmişse en iyi yerel ses okunur.
+        assertEquals("tr-iyi", SpeechText.pickVoice(voices, "tur", "TR", preferred = "tr-ag")?.name)
+        assertEquals("tr-iyi", SpeechText.pickVoice(voices, "tur", "TR", preferred = "tr-yuklu-degil")?.name)
+        assertEquals("tr-iyi", SpeechText.pickVoice(voices, "tur", "TR", preferred = "silinmis")?.name)
+        assertEquals(listOf("tr-iyi", "tr-orta"), SpeechText.localVoices(voices, "tur", "TR").map { it.name })
     }
 
     @Test

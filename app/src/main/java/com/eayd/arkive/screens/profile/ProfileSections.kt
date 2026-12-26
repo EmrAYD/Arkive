@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material3.Button
@@ -175,11 +177,17 @@ internal fun SettingsSection(
     onTheme: () -> Unit,
     onWifiOnlyChange: (Boolean) -> Unit,
     onLanguage: () -> Unit,
+    /** Okuma sesinin adı: doğal ses ya da telefon sesi. */
+    speechVoiceLabel: String,
+    onSpeechVoice: () -> Unit,
     onAiMode: () -> Unit,
     onTrashRetention: () -> Unit,
     /** Modelin durumu; null ise satır gösterilmez. */
     localModel: LocalModelState? = null,
     onLocalModel: () -> Unit = {},
+    /** Telefonda ölçüm klasörü var mı; yoksa model ölçümü satırı gösterilmez. */
+    modelBenchAvailable: Boolean = false,
+    onModelBench: () -> Unit = {},
 ) {
     SectionCard(Txt.profile.settings) {
         ProfileRow(
@@ -199,6 +207,14 @@ internal fun SettingsSection(
                 Txt.language.mixed(appLanguage.nativeName, summaryLanguage.nativeName)
             },
             onClick = onLanguage,
+            trailing = { Chevron() },
+        )
+        RowDivider()
+        ProfileRow(
+            icon = Icons.Filled.RecordVoiceOver,
+            title = Txt.speech.voiceTitle,
+            subtitle = speechVoiceLabel,
+            onClick = onSpeechVoice,
             trailing = { Chevron() },
         )
         RowDivider()
@@ -232,6 +248,16 @@ internal fun SettingsSection(
                 title = Txt.localAi.title,
                 subtitle = localModelSubtitle(localModel),
                 onClick = onLocalModel,
+                trailing = { Chevron() },
+            )
+        }
+        if (modelBenchAvailable) {
+            RowDivider()
+            ProfileRow(
+                icon = Icons.Filled.Speed,
+                title = Txt.bench.title,
+                subtitle = Txt.bench.rowSubtitle,
+                onClick = onModelBench,
                 trailing = { Chevron() },
             )
         }

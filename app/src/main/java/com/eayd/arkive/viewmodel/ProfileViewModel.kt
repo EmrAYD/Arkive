@@ -46,6 +46,12 @@ sealed interface ProfileDialog {
 
     /** Telefondaki yapay zeka modeli. */
     data object LocalAi : ProfileDialog
+
+    /** Özetleri okuyan ses. */
+    data object SpeechVoice : ProfileDialog
+
+    /** Model ölçümü (yalnızca telefona ölçüm klasörü konduysa). */
+    data object ModelBench : ProfileDialog
 }
 
 data class ProfileUiState(

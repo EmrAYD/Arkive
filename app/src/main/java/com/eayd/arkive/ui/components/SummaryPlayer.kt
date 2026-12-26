@@ -141,7 +141,7 @@ private fun languageName(language: AppLanguage): String = when (language) {
 }
 
 /** Ses paketini indirme ekranını açar; açılamazsa metin okuma ayarlarını. */
-private fun openVoiceInstall(context: Context) {
+internal fun openVoiceInstall(context: Context) {
     val install = Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     val settings = Intent("com.android.settings.TTS_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(install) }.onFailure { runCatching { context.startActivity(settings) } }

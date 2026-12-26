@@ -70,6 +70,42 @@ object SpeechText {
         }
     }
 
+    /** Ses motorunun bir sesi; Android'in Voice sınıfından alınan bilgiler. */
+    data class VoiceInfo(
+        val name: String,
+        /** Dilin üç harfli ISO kodu, ör. "tur". */
+        val language: String,
+        val country: String,
+        /** Ses internet gerektiriyor mu (metin sunucuya gider). */
+        val network: Boolean,
+        /** Ses verisi telefonda yüklü mü. */
+        val installed: Boolean,
+        val quality: Int,
+        val latency: Int,
+    )
+
+    /**
+     * [language] dilinde, internet gerektirmeyen ve telefonda yüklü sesler, en iyisi başta: önce telefonun ülkesine
+     * uyan, sonra kalitesi yüksek, gecikmesi düşük olan.
+     */
+    fun localVoices(voices: List<VoiceInfo>, language: String, country: String?): List<VoiceInfo> =
+        voices.filter { it.language.equals(language, ignoreCase = true) && !it.network && it.installed }
+            .sortedWith(
+                compareByDescending<VoiceInfo> { country != null && it.country.equals(country, ignoreCase = true) }
+                    .thenByDescending { it.quality }
+                    .thenBy { it.latency }
+                    .thenBy { it.name },
+            )
+
+    /**
+     * Okumada kullanılacak ses: kullanıcının seçtiği ses ([preferred]) yerel ve yüklüyse o, değilse en iyi yerel ses.
+     * Yerel ses yoksa null (internetli ses hiç seçilmez; özet metni telefondan çıkmaz).
+     */
+    fun pickVoice(voices: List<VoiceInfo>, language: String, country: String?, preferred: String? = null): VoiceInfo? {
+        val local = localVoices(voices, language, country)
+        return local.firstOrNull { it.name == preferred } ?: local.firstOrNull()
+    }
+
     /** Sıradaki okuma hızı; sonuncudan sonra başa döner. */
     fun nextSpeed(current: Float): Float {
         val index = SPEEDS.indices.minByOrNull { abs(SPEEDS[it] - current) } ?: 0

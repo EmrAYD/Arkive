@@ -1,0 +1,4 @@
+EMA Lightning - Turkish text-to-speech model
+Copyright Canberk Aslan. Licensed under the Apache License, Version 2.0.
+https://github.com/canberk7/ema-lightning  https://huggingface.co/canberkkkkkk/ema-lightning
+Converted to ONNX for on-device use in Arkive (no changes to the weights).
