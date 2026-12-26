@@ -84,26 +84,38 @@ object LocalSummarizer {
         engine = null
     }
 
+    /** Hızlı tahmin (speculative decoding) ayarı; model desteklemiyorsa motor bunsuz açılır. */
+    internal val fastDecoding = SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.ADAPTIVE)
+
+    /** Motor ayarları; ölçüm modu da aynısını kullanır. */
+    internal fun engineConfig(modelPath: String, backend: Backend, speculative: SpeculativeDecodingConfig?) =
+        EngineConfig(
+            modelPath = modelPath,
+            backend = backend,
+            maxNumTokens = MAX_TOKENS,
+            cacheDir = AppSettings.appContext.cacheDir.path,
+            speculativeDecodingConfig = speculative,
+        )
+
+    /** Bir özet isteğinin ayarları (sistem istemi, örnekleme, düşünme kapalı); ölçüm modu da aynısını kullanır. */
+    internal fun conversationConfig(language: AppLanguage, maxTokens: Int) = ConversationConfig(
+        systemInstruction = Contents.of(LocalSummaryPipeline.systemPrompt(language)),
+        samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3),
+        maxOutputToken = maxTokens,
+        thinkingConfig = ThinkingConfig(enableThinking = false),
+    )
+
     /** Modeli yükler. Önce GPU, olmazsa CPU denenir; hızlı tahmin açık değilse en son düz CPU. */
     private fun open(): Engine {
         val model = LocalModel.file() ?: throw IllegalStateException(Txt.localAi.notReady)
-        val fast = SpeculativeDecodingConfig(mode = SpeculativeDecodingMode.ADAPTIVE)
         val attempts = buildList {
-            if (!gpuFailed) add(Backend.GPU() to fast)
-            add(Backend.CPU() to fast)
+            if (!gpuFailed) add(Backend.GPU() to fastDecoding)
+            add(Backend.CPU() to fastDecoding)
             add(Backend.CPU() to null)
         }
         var last: Exception? = null
         for ((backend, speculative) in attempts) {
-            val candidate = Engine(
-                EngineConfig(
-                    modelPath = model.path,
-                    backend = backend,
-                    maxNumTokens = MAX_TOKENS,
-                    cacheDir = AppSettings.appContext.cacheDir.path,
-                    speculativeDecodingConfig = speculative,
-                ),
-            )
+            val candidate = Engine(engineConfig(model.path, backend, speculative))
             try {
                 candidate.initialize()
                 return candidate
@@ -119,14 +131,7 @@ object LocalSummarizer {
     /** Modele tek bir istek gönderir. İş iptal edilirse modele dur denir. */
     private suspend fun ask(engine: Engine, language: AppLanguage, prompt: String, maxTokens: Int): String =
         withContext(Dispatchers.IO) {
-            val conversation = engine.createConversation(
-                ConversationConfig(
-                    systemInstruction = Contents.of(LocalSummaryPipeline.systemPrompt(language)),
-                    samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.3),
-                    maxOutputToken = maxTokens,
-                    thinkingConfig = ThinkingConfig(enableThinking = false),
-                ),
-            )
+            val conversation = engine.createConversation(conversationConfig(language, maxTokens))
             try {
                 coroutineScope {
                     val reply = async {
